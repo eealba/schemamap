@@ -1,0 +1,210 @@
+"""
+Domain model dataclasses.  The UI imports these; it never touches raw dicts.
+"""
+from dataclasses import dataclass, field
+from typing import List, Optional, Tuple
+
+
+@dataclass
+class SystemInfo:
+    system_id: str
+    system_name: str
+
+
+@dataclass
+class ModuleInfo:
+    module_id: str
+    module_name: str
+
+
+# TableInfo already existed in workspace.py; keep it there for list_tables().
+# For full table data we use TableData below.
+
+
+@dataclass
+class ColumnDef:
+    name: str
+    col_type: str
+    nullable: bool
+    is_hidden: bool
+    length: Optional[int] = None
+    precision: Optional[int] = None
+    scale: Optional[int] = None
+    is_autoincrement: bool = False
+    is_app_sequence: bool = False
+    sequence_format: Optional[str] = None
+    timezone: Optional[str] = None   # only for TIMESTAMP WITH TIME ZONE
+
+    @staticmethod
+    def from_dict(d: dict) -> "ColumnDef":
+        return ColumnDef(
+            name=d["name"],
+            col_type=d["type"],
+            nullable=d.get("nullable", True),
+            is_hidden=d.get("is_hidden", False),
+            length=d.get("length"),
+            precision=d.get("precision"),
+            scale=d.get("scale"),
+            is_autoincrement=d.get("is_autoincrement", False),
+            is_app_sequence=d.get("is_app_sequence", False),
+            sequence_format=d.get("sequence_format"),
+            timezone=d.get("timezone"),
+        )
+
+    def to_dict(self) -> dict:
+        d: dict = {
+            "name": self.name,
+            "type": self.col_type,
+            "nullable": self.nullable,
+            "is_hidden": self.is_hidden,
+        }
+        if self.length is not None:
+            d["length"] = self.length
+        if self.precision is not None:
+            d["precision"] = self.precision
+        if self.scale is not None:
+            d["scale"] = self.scale
+        if self.is_autoincrement:
+            d["is_autoincrement"] = True
+        if self.is_app_sequence:
+            d["is_app_sequence"] = True
+        if self.sequence_format is not None:
+            d["sequence_format"] = self.sequence_format
+        if self.timezone is not None:
+            d["timezone"] = self.timezone
+        return d
+
+
+@dataclass
+class ForeignKey:
+    constraint_name: str
+    columns: List[str]
+    target_system: str
+    target_module: str
+    target_table: str
+    target_columns: List[str]
+
+    @staticmethod
+    def from_dict(d: dict) -> "ForeignKey":
+        return ForeignKey(
+            constraint_name=d["constraint_name"],
+            columns=d.get("columns", []),
+            target_system=d.get("target_system", ""),
+            target_module=d.get("target_module", ""),
+            target_table=d.get("target_table", ""),
+            target_columns=d.get("target_columns", []),
+        )
+
+    def to_dict(self) -> dict:
+        return {
+            "constraint_name": self.constraint_name,
+            "columns": self.columns,
+            "target_system": self.target_system,
+            "target_module": self.target_module,
+            "target_table": self.target_table,
+            "target_columns": self.target_columns,
+        }
+
+
+@dataclass
+class IndexDef:
+    index_name: str
+    is_unique: bool
+    columns: List[Tuple[str, str]]   # (column_name, "ASC"|"DESC")
+
+    @staticmethod
+    def from_dict(d: dict) -> "IndexDef":
+        raw_cols = d.get("columns", [])
+        cols: List[Tuple[str, str]] = []
+        for c in raw_cols:
+            if isinstance(c, dict):
+                cols.append((c.get("column_name", ""), c.get("order", "ASC")))
+            else:
+                cols.append((str(c), "ASC"))
+        return IndexDef(
+            index_name=d.get("index_name", ""),
+            is_unique=d.get("is_unique", False),
+            columns=cols,
+        )
+
+    def to_dict(self) -> dict:
+        return {
+            "index_name": self.index_name,
+            "is_unique": self.is_unique,
+            "columns": [{"column_name": c, "order": o} for c, o in self.columns],
+        }
+
+
+@dataclass
+class TableData:
+    table_name: str
+    system_id: str
+    module_id: str
+    description: str
+    columns: List[ColumnDef]
+    primary_key: List[str]
+    foreign_keys: List[ForeignKey]
+    indexes: List[IndexDef]
+
+    @staticmethod
+    def from_dict(d: dict) -> "TableData":
+        pk = d.get("primary_key") or []
+        if isinstance(pk, str):
+            pk = [pk]
+        return TableData(
+            table_name=d.get("table_name", ""),
+            system_id=d.get("system_id", ""),
+            module_id=d.get("module_id", ""),
+            description=d.get("description", ""),
+            columns=[ColumnDef.from_dict(c) for c in d.get("columns", [])],
+            primary_key=pk,
+            foreign_keys=[ForeignKey.from_dict(f) for f in d.get("foreign_keys", [])],
+            indexes=[IndexDef.from_dict(i) for i in d.get("indexes", [])],
+        )
+
+    def to_dict(self) -> dict:
+        return {
+            "table_name": self.table_name,
+            "system_id": self.system_id,
+            "module_id": self.module_id,
+            "description": self.description,
+            "columns": [c.to_dict() for c in self.columns],
+            "primary_key": self.primary_key,
+            "foreign_keys": [f.to_dict() for f in self.foreign_keys],
+            "indexes": [i.to_dict() for i in self.indexes],
+        }
+
+
+@dataclass
+class Query:
+    name: str
+    sql: str
+
+    @staticmethod
+    def from_dict(d: dict) -> "Query":
+        return Query(name=d.get("name", ""), sql=d.get("sql", ""))
+
+    def to_dict(self) -> dict:
+        return {"name": self.name, "sql": self.sql}
+
+
+@dataclass
+class QuerySet:
+    system_id: str
+    module_id: str
+    queries: List[Query]
+
+    @staticmethod
+    def from_dict(system_id: str, module_id: str, d: dict) -> "QuerySet":
+        return QuerySet(
+            system_id=system_id,
+            module_id=module_id,
+            queries=[Query.from_dict(q) for q in d.get("queries", [])],
+        )
+
+    def to_dict(self) -> dict:
+        return {
+            "system_id": self.system_id,
+            "module_id": self.module_id,
+            "queries": [q.to_dict() for q in self.queries],
+        }

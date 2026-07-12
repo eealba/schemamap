@@ -1,0 +1,81 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "TableSpecification",
+  "type": "object",
+  "required": ["table_name", "description", "system_id", "module_id", "columns", "primary_key", "foreign_keys", "indexes"],
+  "additionalProperties": false,
+  "properties": {
+    "table_name": { "type": "string" },
+    "description": { "type": "string" },
+    "system_id": { "type": "string" },
+    "module_id": { "type": "string" },
+    "columns": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "type", "nullable", "is_hidden"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string" },
+          "type": {
+            "type": "string",
+            "enum": ["CHAR", "VARCHAR2", "NUMBER", "INTEGER", "DATE", "TIMESTAMP", "TIMESTAMP WITH TIME ZONE", "CLOB", "BLOB", "BOOLEAN"]
+          },
+          "nullable": { "type": "boolean" },
+          "is_hidden": { "type": "boolean" },
+          "is_autoincrement": { "type": "boolean" },
+          "is_app_sequence": { "type": "boolean" },
+          "sequence_format": { "type": "string" },
+          "timezone": { "type": "string" },
+          "length": { "type": "integer", "minimum": 0 },
+          "precision": { "type": "integer", "minimum": 0 },
+          "scale": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "primary_key": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "foreign_keys": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["constraint_name", "columns", "target_system", "target_module", "target_table", "target_columns"],
+        "additionalProperties": false,
+        "properties": {
+          "constraint_name": { "type": "string" },
+          "columns": { "type": "array", "items": { "type": "string" } },
+          "target_system": { "type": "string" },
+          "target_module": { "type": "string" },
+          "target_table": { "type": "string" },
+          "target_columns": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "indexes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["index_name", "is_unique", "columns"],
+        "additionalProperties": false,
+        "properties": {
+          "index_name": { "type": "string" },
+          "is_unique": { "type": "boolean" },
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["column_name", "order"],
+              "additionalProperties": false,
+              "properties": {
+                "column_name": { "type": "string" },
+                "order": { "type": "string", "enum": ["ASC", "DESC"] }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
