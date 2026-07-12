@@ -19,10 +19,10 @@ class ColumnsTab(ttk.Frame):
         self._mod_id: Optional[str] = None
         self._table_name: Optional[str] = None
 
-        cols = ("name", "type", "nullable", "hidden", "autoinc", "app_seq", "length", "precision", "scale")
+        cols = ("name", "type", "nullable", "hidden", "autoinc", "app_seq", "unique", "check", "length", "precision", "scale")
         self._tree = ttk.Treeview(self, columns=cols, selectmode="browse", show="headings")
-        widths = (150, 180, 60, 60, 70, 70, 60, 70, 60)
-        headers = ("Name", "Type", "Nullable", "Hidden", "Autoinc", "App Seq", "Length", "Precision", "Scale")
+        widths = (140, 160, 55, 50, 55, 55, 50, 120, 55, 65, 55)
+        headers = ("Name", "Type", "Null", "Hid", "AI", "Seq", "UQ", "Check", "Len", "Prec", "Scale")
         for col, w, h in zip(cols, widths, headers):
             self._tree.heading(col, text=h)
             self._tree.column(col, width=w)
@@ -63,12 +63,15 @@ class ColumnsTab(ttk.Frame):
         pk_set = set(td.primary_key)
         for col in td.columns:
             tag = "pk" if col.name in pk_set else ""
+            check_preview = col.check_constraint[:30] + "\u2026" if col.check_constraint and len(col.check_constraint) > 30 else (col.check_constraint or "")
             self._tree.insert("", tk.END,
                               values=(col.name, col.col_type,
                                       "Yes" if col.nullable else "No",
                                       "Yes" if col.is_hidden else "No",
                                       "Yes" if col.is_autoincrement else "",
                                       "Yes" if col.is_app_sequence else "",
+                                      "Yes" if col.unique_constraint else "",
+                                      check_preview,
                                       col.length or "", col.precision or "", col.scale or ""),
                               tags=(tag,) if tag else ())
         self._tree.tag_configure("pk", font=("TkDefaultFont", 0, "bold"))
@@ -141,8 +144,8 @@ class ColumnsTab(ttk.Frame):
 
         if refs:
             tkmb.showerror(
-                "No se puede eliminar",
-                "La columna \"{}\" está en uso:\n  • {}".format(
+                "Cannot delete",
+                "Column \"{}\" is in use:\n  • {}".format(
                     col_name, "\n  • ".join(refs)
                 )
             )

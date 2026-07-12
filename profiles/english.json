@@ -1,0 +1,61 @@
+{
+  "rules": [
+    {
+      "type": "naming_case",
+      "enabled": true,
+      "params": { "case": "snake_lower", "target": "table_name" },
+      "severity": "error"
+    },
+    {
+      "type": "naming_case",
+      "enabled": true,
+      "params": { "case": "snake_lower", "target": "column_name" },
+      "severity": "error"
+    },
+    {
+      "type": "singular",
+      "enabled": true,
+      "params": {},
+      "severity": "error"
+    },
+    {
+      "type": "kingdom_pk",
+      "enabled": true,
+      "params": {
+        "kingdoms": [
+          {
+            "table_pattern": "^(lkp|lut)_([a-z][a-z0-9_]*)$",
+            "pk_name": "code_{table}",
+            "pk_type": "VARCHAR2",
+            "autoincrement": false
+          },
+          {
+            "table_pattern": "^[a-z][a-z0-9_]*$",
+            "pk_name": "id_{table}",
+            "pk_type": "NUMBER",
+            "autoincrement": true
+          }
+        ]
+      },
+      "severity": "error"
+    },
+    {
+      "type": "business_sequence_type",
+      "enabled": true,
+      "params": {},
+      "severity": "error"
+    },
+    {
+      "type": "business_sequence_prefix",
+      "enabled": true,
+      "params": { "pattern": "^num_[a-z][a-z0-9_]*$" },
+      "severity": "error"
+    },
+    {
+      "type": "fk_matches_referenced_pk",
+      "enabled": true,
+      "params": { "allow_role_override": true },
+      "severity": "warning"
+    }
+  ]
+}

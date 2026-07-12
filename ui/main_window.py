@@ -5,6 +5,7 @@ import tkinter.messagebox as tkmb
 from tkinter import ttk
 from typing import Any, Dict, List, Optional
 
+from core import __version__
 from core.workspace import Workspace
 from ui.config import Config
 from ui.detail_panel import DetailPanel
@@ -38,7 +39,8 @@ class MainWindow:
         self._status_frame = ttk.Frame(root)
         self._status_frame.pack(fill=tk.X, side=tk.BOTTOM)
         self._status_label = ttk.Label(self._status_frame,
-                                       text="Workspace: {}".format(workspace._root))
+                                       text="SchemaMap v{}  |  Workspace: {}".format(
+                                           __version__, workspace._root))
         self._status_label.pack(side=tk.LEFT, padx=4)
         ttk.Button(self._status_frame, text="Change\u2026",
                    command=self._change_workspace).pack(side=tk.RIGHT, padx=2)

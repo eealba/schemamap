@@ -42,6 +42,9 @@ class NavTree(ttk.Frame):
         self._btn_add_table = ttk.Button(toolbar, text="+ Table", command=self._add_table, state=tk.DISABLED)
         self._btn_add_table.pack(side=tk.LEFT, padx=1)
 
+        self._btn_move = ttk.Button(toolbar, text="Move", command=self._move_table, state=tk.DISABLED)
+        self._btn_move.pack(side=tk.LEFT, padx=1)
+
         self._btn_delete = ttk.Button(toolbar, text="Delete", command=self._delete_item, state=tk.DISABLED)
         self._btn_delete.pack(side=tk.LEFT, padx=1)
 
@@ -57,6 +60,8 @@ class NavTree(ttk.Frame):
         self._context_menu = tk.Menu(self._tree, tearoff=0)
         self._context_menu.add_command(label="Add Module", command=self._add_module)
         self._context_menu.add_command(label="Add Table", command=self._add_table)
+        self._context_menu.add_separator()
+        self._context_menu.add_command(label="Move Table\u2026", command=self._move_table)
         self._context_menu.add_separator()
         self._context_menu.add_command(label="Delete", command=self._delete_item)
         self._tree.bind("<Button-3>", self._on_context_menu)
@@ -152,6 +157,7 @@ class NavTree(ttk.Frame):
             self._on_select(None, None, None)
             self._btn_add_mod.configure(state=tk.DISABLED)
             self._btn_add_table.configure(state=tk.DISABLED)
+            self._btn_move.configure(state=tk.DISABLED)
             self._btn_delete.configure(state=tk.DISABLED)
             return
 
@@ -160,9 +166,10 @@ class NavTree(ttk.Frame):
         self._on_select(sys_id, mod_id, table_name)
 
         self._btn_delete.configure(state=tk.NORMAL)
+        self._btn_move.configure(state=tk.NORMAL if table_name else tk.DISABLED)
         if sys_id and mod_id is None and table_name is None:
             self._btn_add_mod.configure(state=tk.NORMAL)
-            self._btn_add_table.configure(state=tk.DISABLED)
+            self._btn_add_table.configure(state=tk.NORMAL)
         elif sys_id and mod_id and table_name is None:
             self._btn_add_mod.configure(state=tk.DISABLED)
             self._btn_add_table.configure(state=tk.NORMAL)
@@ -177,6 +184,7 @@ class NavTree(ttk.Frame):
             sys_id, mod_id, table_name = self._parse_iid(iid)
             self._context_menu.entryconfigure("Add Module", state=tk.NORMAL if sys_id and mod_id is None else tk.DISABLED)
             self._context_menu.entryconfigure("Add Table", state=tk.NORMAL if sys_id and mod_id and table_name is None else tk.DISABLED)
+            self._context_menu.entryconfigure("Move Table\u2026", state=tk.NORMAL if table_name else tk.DISABLED)
             self._context_menu.entryconfigure("Delete", state=tk.NORMAL)
             self._context_menu.post(event.x_root, event.y_root)
 
@@ -229,8 +237,21 @@ class NavTree(ttk.Frame):
         if not sel:
             return
         sys_id, mod_id, _ = self._parse_iid(sel[0])
-        if not sys_id or not mod_id:
+        if not sys_id:
             return
+
+        default_module = "mod_default"
+        if not mod_id:
+            try:
+                self._workspace.ensure_module(sys_id, default_module, "Default module")
+            except ValueError as e:
+                tkmb.showerror("Error", str(e))
+                return
+            mod_id = default_module
+            parent_iid = self._iid_system(sys_id)
+            for c in self._tree.get_children(parent_iid):
+                self._tree.delete(c)
+            self._load_modules(parent_iid, sys_id)
 
         table_name = tksd.askstring("Add Table", "Table name:")
         if not table_name:
@@ -256,6 +277,57 @@ class NavTree(ttk.Frame):
         for c in self._tree.get_children(parent_iid):
             self._tree.delete(c)
         self._load_tables(parent_iid, sys_id, mod_id)
+
+    def _move_table(self) -> None:
+        sel = self._tree.selection()
+        if not sel:
+            return
+        sys_id, mod_id, table_name = self._parse_iid(sel[0])
+        if not sys_id or not table_name:
+            return
+
+        try:
+            modules = self._workspace.get_modules(sys_id)
+        except ValueError:
+            return
+
+        choices = [m.module_name if m.module_name else m.module_id for m in modules]
+        current_label = next((m.module_name for m in modules if m.module_id == mod_id), mod_id)
+
+        dialog = tk.Toplevel(self)
+        dialog.title("Move Table")
+        dialog.transient(self)
+        dialog.grab_set()
+        f = ttk.Frame(dialog, padding=8)
+        f.pack()
+        ttk.Label(f, text="Move '{}' from '{}' to:".format(table_name, current_label)).pack(pady=4)
+        var = tk.StringVar()
+        cb = ttk.Combobox(f, textvariable=var, values=choices, state="readonly", width=30)
+        cb.pack(pady=4)
+        cb.bind("<<ComboboxSelected>>", lambda e: ok_btn.configure(state=tk.NORMAL))
+        bf = ttk.Frame(f)
+        bf.pack(pady=4)
+        ok_btn = ttk.Button(bf, text="Move", state=tk.DISABLED)
+        ok_btn.pack(side=tk.LEFT, padx=2)
+        ttk.Button(bf, text="Cancel", command=dialog.destroy).pack(side=tk.LEFT, padx=2)
+
+        def _do_move():
+            target_name = var.get()
+            target = next((m for m in modules if (m.module_name if m.module_name else m.module_id) == target_name), None)
+            if target is None or target.module_id == mod_id:
+                tkmb.showerror("Error", "Select a different module.", parent=dialog)
+                return
+            try:
+                self._workspace.move_table(sys_id, mod_id, target.module_id, table_name)
+            except (ValueError, FileNotFoundError, OSError) as e:
+                tkmb.showerror("Error", str(e), parent=dialog)
+                return
+            dialog.destroy()
+            self._load_systems()
+
+        ok_btn.configure(command=_do_move)
+        dialog.update()
+        dialog.geometry("+{}+{}".format(self.winfo_rootx() + 80, self.winfo_rooty() + 100))
 
     def _delete_item(self) -> None:
         sel = self._tree.selection()
