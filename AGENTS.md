@@ -36,10 +36,11 @@ Rule: Business logic or raw JSON writing operations must not be written here. In
 
 To support scalability up to thousands of tables without generating Git merge conflicts between parallel dev teams:
 
-The metadata of a single table (including its columns, metadata, and bound queries) must reside in its own isolated JSON file.
+The metadata of a single table (including its columns, metadata, and indexes) must reside in its own isolated JSON file.
+
+SQL Queries are decoupled from table metadata and stored in a single `queries.json` file at the Module level.
 
 File naming convention: [data_workspace]/[system_id]/[module_id]/[TABLE_NAME].json
-
 
 ```text
 your-metadata-workspace/
@@ -48,14 +49,12 @@ your-metadata-workspace/
 └── crm_system/                # Root directory for a specific System
     ├── metadata.json          # General system description and settings
     ├── mod_customers/         # Sub-folder acting as a logical Module/Microservice
-    │   ├── CUSTOMER_REFS.json # Isolated metadata & queries for this specific table
+    │   ├── queries.json       # Consolidated SQL queries for all tables in this module
+    │   ├── CUSTOMER_REFS.json # Isolated metadata & indexes for this specific table
     │   └── ADDRESSES.json
     └── mod_billing/
         └── INVOICES.json
 ```
-
-
-
 
 When a table is added or updated, only its specific JSON file should be written to disk. The application must not rewrite the whole system array.
 
@@ -69,19 +68,26 @@ When a user expands a System node, its Modules are dynamically fetched and attac
 
 When a Module node is expanded, individual Table files within that directory are read and attached to the view.
 
-### C. Foreign Key Mapping
+### C. Keys and Index Mapping
 
 Since tables are stored in separate files across different module folders, Cross-Module Foreign Keys are allowed.
 
-Relational mapping in the column definition JSON must be treated as flat metadata string routing containing keys for target_system, target_module, target_table, and target_column.
+Relational mapping in the `foreign_keys` array (at table level) must be treated as flat metadata string routing containing keys for `target_system`, `target_module`, `target_table`, and `target_columns`.
 
+Primary Keys and Indexes must support composite definitions (multiple columns) and explicit ordering (ASC/DESC).
+
+#### Example relational metadata:
 ```json
-  "foreign_key": {
-    "target_system": "crm_system",
-    "target_module": "mod_customers",
-    "target_table": "CUSTOMER_REFS",
-    "target_column": "CUSTOMER_ID"
-  }
+  "foreign_keys": [
+    {
+      "constraint_name": "FK_CUSTOMER_ADDRESS",
+      "columns": ["CUSTOMER_ID"],
+      "target_system": "crm_system",
+      "target_module": "mod_customers",
+      "target_table": "CUSTOMER_REFS",
+      "target_columns": ["ID"]
+    }
+  ]
 ```
 
 

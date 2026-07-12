@@ -51,7 +51,8 @@ your-metadata-workspace/
 └── crm_system/                # Root directory for a specific System
     ├── metadata.json          # General system description and settings
     ├── mod_customers/         # Sub-folder acting as a logical Module/Microservice
-    │   ├── CUSTOMER_REFS.json # Isolated metadata & queries for this specific table
+    │   ├── queries.json       # Consolidated queries for this module
+    │   ├── CUSTOMER_REFS.json # Isolated metadata & indexes for this specific table
     │   └── ADDRESSES.json
     └── mod_billing/
         └── INVOICES.json
