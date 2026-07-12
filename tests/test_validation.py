@@ -28,17 +28,17 @@ class TestValidateTable(unittest.TestCase):
         self.assertTrue(any("missing required" in e for e in errors))
         self.assertIn("description", " ".join(errors))
 
-    def test_invalid_table_name_pattern(self):
+    def test_table_name_accepts_any_string(self):
         data = dict(self.valid_table)
         data["table_name"] = "my table"
         errors = validate_table(data)
-        self.assertTrue(any("table_name" in e for e in errors))
+        self.assertEqual(errors, [])
 
-    def test_invalid_system_id_pattern(self):
+    def test_system_id_accepts_any_string(self):
         data = dict(self.valid_table)
         data["system_id"] = "My System"
         errors = validate_table(data)
-        self.assertTrue(any("system_id" in e for e in errors))
+        self.assertEqual(errors, [])
 
     def test_invalid_column_type(self):
         data = dict(self.valid_table)
@@ -103,11 +103,11 @@ class TestValidateTable(unittest.TestCase):
         errors = validate_table(data)
         self.assertTrue(any("boolean" in e for e in errors))
 
-    def test_column_name_pattern(self):
+    def test_column_name_accepts_any_string(self):
         data = dict(self.valid_table)
         data["columns"] = [{"name": "lower_case", "type": "NUMBER", "nullable": False, "is_hidden": False}]
         errors = validate_table(data)
-        self.assertTrue(any("column" in e and "name" in e for e in errors))
+        self.assertEqual(errors, [])
 
     def test_primary_key_must_be_strings(self):
         data = dict(self.valid_table)
@@ -213,17 +213,17 @@ class TestValidateSystems(unittest.TestCase):
         errors = validate_systems(data)
         self.assertTrue(any("missing required" in e for e in errors))
 
-    def test_invalid_system_id(self):
+    def test_system_id_accepts_any_string(self):
         data = {"systems": [{"system_id": "Bad-ID", "system_name": "Bad", "modules": []}]}
         errors = validate_systems(data)
-        self.assertTrue(any("system_id" in e for e in errors))
+        self.assertEqual(errors, [])
 
-    def test_invalid_module_id(self):
+    def test_module_id_accepts_any_string(self):
         data = {"systems": [{"system_id": "sys", "system_name": "Sys", "modules": [
             {"module_id": "Bad-Mod", "module_name": "Bad"},
         ]}]}
         errors = validate_systems(data)
-        self.assertTrue(any("module_id" in e for e in errors))
+        self.assertEqual(errors, [])
 
     def test_module_missing_fields(self):
         data = {"systems": [{"system_id": "sys", "system_name": "Sys", "modules": [

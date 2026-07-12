@@ -12,7 +12,7 @@
         "required": ["system_id", "system_name", "modules"],
         "additionalProperties": false,
         "properties": {
-          "system_id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+          "system_id": { "type": "string" },
           "system_name": { "type": "string" },
           "modules": {
             "type": "array",
@@ -21,7 +21,7 @@
               "required": ["module_id", "module_name"],
               "additionalProperties": false,
               "properties": {
-                "module_id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+                "module_id": { "type": "string" },
                 "module_name": { "type": "string" }
               }
             }

@@ -5,10 +5,10 @@
   "required": ["table_name", "description", "system_id", "module_id", "columns", "primary_key", "foreign_keys", "indexes"],
   "additionalProperties": false,
   "properties": {
-    "table_name": { "type": "string", "pattern": "^[A-Z0-9_]+$" },
+    "table_name": { "type": "string" },
     "description": { "type": "string" },
-    "system_id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
-    "module_id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+    "system_id": { "type": "string" },
+    "module_id": { "type": "string" },
     "columns": {
       "type": "array",
       "items": {
@@ -16,13 +16,17 @@
         "required": ["name", "type", "nullable", "is_hidden"],
         "additionalProperties": false,
         "properties": {
-          "name": { "type": "string", "pattern": "^[A-Z0-9_]+$" },
+          "name": { "type": "string" },
           "type": {
             "type": "string",
-            "enum": ["CHAR", "VARCHAR2", "NUMBER", "DATE", "TIMESTAMP", "CLOB", "BLOB", "BOOLEAN"]
+            "enum": ["CHAR", "VARCHAR2", "NUMBER", "INTEGER", "DATE", "TIMESTAMP", "TIMESTAMP WITH TIME ZONE", "CLOB", "BLOB", "BOOLEAN"]
           },
           "nullable": { "type": "boolean" },
           "is_hidden": { "type": "boolean" },
+          "is_autoincrement": { "type": "boolean" },
+          "is_app_sequence": { "type": "boolean" },
+          "sequence_format": { "type": "string" },
+          "timezone": { "type": "string" },
           "length": { "type": "integer", "minimum": 0 },
           "precision": { "type": "integer", "minimum": 0 },
           "scale": { "type": "integer", "minimum": 0 }

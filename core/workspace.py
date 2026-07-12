@@ -1,11 +1,12 @@
 import json
 import os
 import re
+import shutil
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 
-_RE_SYSTEM_ID = re.compile(r"^[a-z0-9_]+$")
+_RE_SYSTEM_ID = re.compile(r"^[a-z0-9_-]+$")
 
 
 class WorkspaceError(Exception):
@@ -282,9 +283,9 @@ class Workspace:
         if errs:
             raise ValueError("Validation failed: {}".format("; ".join(errs)))
         if not _RE_SYSTEM_ID.match(system_id):
-            raise ValueError("system_id '{}' does not match pattern ^[a-z0-9_]+$".format(system_id))
+            raise ValueError("system_id '{}' does not match pattern ^[a-z0-9_-]+$".format(system_id))
         if not _RE_SYSTEM_ID.match(module_id):
-            raise ValueError("module_id '{}' does not match pattern ^[a-z0-9_]+$".format(module_id))
+            raise ValueError("module_id '{}' does not match pattern ^[a-z0-9_-]+$".format(module_id))
         if data.get("system_id") and data["system_id"] != system_id:
             raise ValueError("data.system_id '{}' does not match parameter '{}'".format(data["system_id"], system_id))
         if data.get("module_id") and data["module_id"] != module_id:
@@ -363,9 +364,60 @@ class Workspace:
     # System & Module Management
     # ------------------------------------------------------------------ #
 
+    def rename_system(self, system_id: str, new_name: str) -> None:
+        data = self._read_systems_json()
+        for s in data.get("systems", []):
+            if s["system_id"] == system_id:
+                s["system_name"] = new_name
+        self._write_systems_json(data)
+
+    # ------------------------------------------------------------------ #
+    # Typed API (UI should use these instead of raw-dict methods)
+    # ------------------------------------------------------------------ #
+
+    def get_systems(self) -> "List[SystemInfo]":
+        from core.models import SystemInfo
+        data = self._read_systems_json()
+        return [SystemInfo(s["system_id"], s["system_name"]) for s in data.get("systems", [])]
+
+    def get_modules(self, system_id: str) -> "List[ModuleInfo]":
+        from core.models import ModuleInfo
+        data = self._read_systems_json()
+        for s in data.get("systems", []):
+            if s["system_id"] == system_id:
+                return [ModuleInfo(m["module_id"], m["module_name"]) for m in s.get("modules", [])]
+        raise ValueError("System not found: {}".format(system_id))
+
+    def get_system(self, system_id: str) -> "SystemInfo":
+        from core.models import SystemInfo
+        for s in self.get_systems():
+            if s.system_id == system_id:
+                return s
+        raise ValueError("System not found: {}".format(system_id))
+
+    def get_table(self, system_id: str, module_id: str, table_name: str) -> "Optional[TableData]":
+        from core.models import TableData
+        raw, _ = self.read_table(system_id, module_id, table_name)
+        if raw is None:
+            return None
+        return TableData.from_dict(raw)
+
+    def put_table(self, td: "TableData") -> None:
+        self.save_table(td.system_id, td.module_id, td.to_dict())
+
+    def get_queries(self, system_id: str, module_id: str) -> "Optional[QuerySet]":
+        from core.models import QuerySet
+        raw, _ = self.read_queries(system_id, module_id)
+        if raw is None:
+            return QuerySet(system_id=system_id, module_id=module_id, queries=[])
+        return QuerySet.from_dict(system_id, module_id, raw)
+
+    def put_queries(self, qs: "QuerySet") -> None:
+        self.save_queries(qs.system_id, qs.module_id, qs.to_dict())
+
     def add_system(self, system_id: str, system_name: str) -> None:
         if not _RE_SYSTEM_ID.match(system_id):
-            raise ValueError("system_id '{}' does not match pattern ^[a-z0-9_]+$".format(system_id))
+            raise ValueError("system_id '{}' does not match pattern ^[a-z0-9_-]+$".format(system_id))
 
         data = self._read_systems_json()
         for s in data["systems"]:
@@ -382,7 +434,7 @@ class Workspace:
 
     def remove_system(self, system_id: str) -> None:
         if not _RE_SYSTEM_ID.match(system_id):
-            raise ValueError("system_id '{}' does not match pattern ^[a-z0-9_]+$".format(system_id))
+            raise ValueError("system_id '{}' does not match pattern ^[a-z0-9_-]+$".format(system_id))
 
         data = self._read_systems_json()
         old_len = len(data["systems"])
@@ -390,12 +442,15 @@ class Workspace:
         if len(data["systems"]) == old_len:
             raise ValueError("System not found: {}".format(system_id))
         self._write_systems_json(data)
+        sys_dir = self._system_path(system_id)
+        if sys_dir.exists():
+            shutil.rmtree(sys_dir)
 
     def add_module(self, system_id: str, module_id: str, module_name: str) -> None:
         if not _RE_SYSTEM_ID.match(system_id):
-            raise ValueError("system_id '{}' does not match pattern ^[a-z0-9_]+$".format(system_id))
+            raise ValueError("system_id '{}' does not match pattern ^[a-z0-9_-]+$".format(system_id))
         if not _RE_SYSTEM_ID.match(module_id):
-            raise ValueError("module_id '{}' does not match pattern ^[a-z0-9_]+$".format(module_id))
+            raise ValueError("module_id '{}' does not match pattern ^[a-z0-9_-]+$".format(module_id))
 
         data = self._read_systems_json()
         found = False
@@ -419,9 +474,9 @@ class Workspace:
 
     def remove_module(self, system_id: str, module_id: str) -> None:
         if not _RE_SYSTEM_ID.match(system_id):
-            raise ValueError("system_id '{}' does not match pattern ^[a-z0-9_]+$".format(system_id))
+            raise ValueError("system_id '{}' does not match pattern ^[a-z0-9_-]+$".format(system_id))
         if not _RE_SYSTEM_ID.match(module_id):
-            raise ValueError("module_id '{}' does not match pattern ^[a-z0-9_]+$".format(module_id))
+            raise ValueError("module_id '{}' does not match pattern ^[a-z0-9_-]+$".format(module_id))
 
         data = self._read_systems_json()
         found_system = False
@@ -442,3 +497,6 @@ class Workspace:
             raise ValueError("Module not found: {} in system {}".format(module_id, system_id))
 
         self._write_systems_json(data)
+        mod_dir = self._module_path(system_id, module_id)
+        if mod_dir.exists():
+            shutil.rmtree(mod_dir)

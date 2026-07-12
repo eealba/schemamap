@@ -458,14 +458,15 @@ class TestWorkspaceDetectChanges(unittest.TestCase):
         mod_ids = [m["module_id"] for m in mods]
         self.assertNotIn("mod_billing", mod_ids)
 
-    def test_remove_system_dir_does_not_delete_fs(self):
-        """remove_system only touches systems.json, not the filesystem directory."""
+    def test_remove_system_deletes_directory(self):
+        """remove_system deletes the system directory and its contents."""
         self.ws.remove_system("crm_system")
-        self.assertTrue((self.tmp / "crm_system").exists())
+        self.assertFalse((self.tmp / "crm_system").exists())
 
-    def test_remove_module_dir_does_not_delete_fs(self):
+    def test_remove_module_deletes_directory(self):
+        """remove_module deletes the module directory and its contents."""
         self.ws.remove_module("crm_system", "mod_customers")
-        self.assertTrue((self.tmp / "crm_system" / "mod_customers").exists())
+        self.assertFalse((self.tmp / "crm_system" / "mod_customers").exists())
 
 
 class TestTableInfoDataclass(unittest.TestCase):
