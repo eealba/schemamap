@@ -1,0 +1,101 @@
+# SchemaMap - AI Agent Instructions & Architectural Rules
+
+Welcome, Agent. You are tasked with developing and maintaining SchemaMap. To ensure the absolute portability, performance, and maintainability of this enterprise tool, you must strictly adhere to the following software design principles, file structures, and constraints. Non-compliance will break the system.
+
+## 🛑 1. Core Technological Constraints
+
+Language: Python 3.8+
+
+NO Third-Party Frameworks: You are strictly forbidden from installing or importing external UI, ORM, or backend frameworks (e.g., NO FastAPI, NO Flask, NO Django, NO Streamlit, NO CustomTkinter, NO SQLAlchemy).
+
+GUI Engine: Use only the native standard library tkinter. Specifically, use tkinter.ttk widgets for modern, native styling.
+
+External Dependencies: None in v1. Use only Python's standard library.
+
+## 🏗️ 2. Architectural Separation of Concerns (SoC)
+
+Do not write spaghetti code. The project must be strictly modularized as defined below. The UI must consume the core logic, but the core logic must remain completely agnostic of the UI.
+
+### A. Core Data Layer (core/workspace.py)
+
+This module is responsible for handling all JSON file modifications, indexing, and directory management within the dynamic workspace path.
+
+Rule: This file must never import tkinter or manipulate UI components. It receives raw Python datatypes (dictionaries, strings, lists) and returns them or writes them to disk.
+
+It must read the systems.json root file and dynamically traverse directory trees.
+
+### B. UI Presentation Layer (ui/main_window.py & ui/components.py)
+
+Responsible for layout composition, tree navigation rendering, forms, and event binding.
+
+Rule: Business logic or raw JSON writing operations must not be written here. Instead, invoke methods from core.workspace.
+
+## ⚡ 3. Performance & Git-Friendly Design Patterns
+
+### A. The Hybrid JSON Storage Layout
+
+To support scalability up to thousands of tables without generating Git merge conflicts between parallel dev teams:
+
+The metadata of a single table (including its columns, metadata, and bound queries) must reside in its own isolated JSON file.
+
+File naming convention: [data_workspace]/[system_id]/[module_id]/[TABLE_NAME].json
+
+
+```text
+your-metadata-workspace/
+│
+├── systems.json               # Global index mapping systems and their modules
+└── crm_system/                # Root directory for a specific System
+    ├── metadata.json          # General system description and settings
+    ├── mod_customers/         # Sub-folder acting as a logical Module/Microservice
+    │   ├── CUSTOMER_REFS.json # Isolated metadata & queries for this specific table
+    │   └── ADDRESSES.json
+    └── mod_billing/
+        └── INVOICES.json
+```
+
+
+
+
+When a table is added or updated, only its specific JSON file should be written to disk. The application must not rewrite the whole system array.
+
+### B. Lazy Loading for the Navigation Tree
+
+To prevent UI freezing when rendering thousands of tables, the ttk.Treeview component must implement lazy loading.
+
+On initialization, only Systems nodes are rendered.
+
+When a user expands a System node, its Modules are dynamically fetched and attached.
+
+When a Module node is expanded, individual Table files within that directory are read and attached to the view.
+
+### C. Foreign Key Mapping
+
+Since tables are stored in separate files across different module folders, Cross-Module Foreign Keys are allowed.
+
+Relational mapping in the column definition JSON must be treated as flat metadata string routing containing keys for target_system, target_module, target_table, and target_column.
+
+```json
+  "foreign_key": {
+    "target_system": "crm_system",
+    "target_module": "mod_customers",
+    "target_table": "CUSTOMER_REFS",
+    "target_column": "CUSTOMER_ID"
+  }
+```
+
+
+
+## 🌐 4. Cross-Platform & Path Safety
+
+Rule: Never use manual string concatenation or hardcoded slashes (/ or \) for folder paths.
+
+You must always use os.path.join() or the native pathlib library to guarantee that file reading and directory resolution execute flawlessly across Windows, macOS, and Linux platforms.
+
+## 🔄 5. Environment & Version Control Strategy
+
+The dynamic workspace directory is intended to be initialized as an independent Git repository.
+
+Environment tracking (e.g., comparing Production database models vs Staging variations) is managed natively by checking out different Git branches inside the targeted workspace folder.
+
+Do not build file-duplication architectures for versioning inside the application; trust the local workspace Git tree context.
