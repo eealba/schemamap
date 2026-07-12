@@ -1,0 +1,33 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "SystemsIndex",
+  "type": "object",
+  "required": ["systems"],
+  "additionalProperties": false,
+  "properties": {
+    "systems": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["system_id", "system_name", "modules"],
+        "additionalProperties": false,
+        "properties": {
+          "system_id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+          "system_name": { "type": "string" },
+          "modules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["module_id", "module_name"],
+              "additionalProperties": false,
+              "properties": {
+                "module_id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+                "module_name": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
