@@ -27,8 +27,12 @@ class Workspace:
     def __init__(self, root: Union[str, os.PathLike]) -> None:
         self._root = Path(root).resolve()
         self._systems_path = self._root / "systems.json"
+        self._rules_path = self._root / "rules.json"
         # cache stores {"data": dict, "warnings": list} per table
         self._table_cache: Dict[str, Dict[str, Any]] = {}
+        self._rules_config: Optional[List[Dict[str, Any]]] = None
+        # _rule_warnings stores per-table warnings from last rule validation
+        self._rule_warnings: Dict[str, List[str]] = {}
 
         if not self._root.exists():
             raise WorkspaceError("Workspace root does not exist: {}".format(self._root))
@@ -81,6 +85,57 @@ class Workspace:
             json.dumps(data, indent=2, ensure_ascii=False) + "\n",
             encoding="utf-8",
         )
+
+    # ------------------------------------------------------------------ #
+    # Rules
+    # ------------------------------------------------------------------ #
+
+    def load_rules(self) -> List[Dict[str, Any]]:
+        if not self._rules_path.exists():
+            self._rules_config = None
+            self._rule_warnings = {}
+            return []
+
+        try:
+            data = json.loads(self._rules_path.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, OSError):
+            self._rules_config = None
+            return []
+
+        if not isinstance(data, dict):
+            self._rules_config = None
+            return []
+
+        from core.rules_engine import _RULE_REGISTRY
+
+        raw_rules = data.get("rules", [])
+        if not isinstance(raw_rules, list):
+            self._rules_config = None
+            return []
+
+        valid_rules = []
+        for rule_entry in raw_rules:
+            if not isinstance(rule_entry, dict):
+                continue
+            rule_type = rule_entry.get("type", "")
+            if rule_type not in _RULE_REGISTRY:
+                continue
+            valid_rules.append(rule_entry)
+
+        self._rules_config = valid_rules
+        return valid_rules
+
+    def get_rules(self) -> Optional[List[Dict[str, Any]]]:
+        if self._rules_config is None:
+            self.load_rules()
+        return self._rules_config
+
+    def save_rules(self, rules_config: List[Dict[str, Any]]) -> None:
+        self._rules_path.write_text(
+            json.dumps({"rules": rules_config}, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+        self._rules_config = rules_config
 
     # ------------------------------------------------------------------ #
     # Workspace Lifecycle
@@ -239,6 +294,7 @@ class Workspace:
                     try:
                         content = json.loads(Path(entry.path).read_text(encoding="utf-8"))
                         warnings = validate_table(content)
+                        warnings.extend(self._rule_warnings.get(cache_key, []))
                         self._table_cache[cache_key] = {"data": content, "warnings": warnings}
                         desc = content.get("description", "")
                     except (json.JSONDecodeError, OSError):
@@ -260,7 +316,9 @@ class Workspace:
 
         if cache_key in self._table_cache:
             entry = self._table_cache[cache_key]
-            return (entry["data"], entry["warnings"])
+            warnings = list(entry["warnings"])
+            warnings.extend(self._rule_warnings.get(cache_key, []))
+            return (entry["data"], warnings)
 
         path = self._table_path(system_id, module_id, table_name)
         if not path.exists():
@@ -271,6 +329,7 @@ class Workspace:
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
             warnings = validate_table(data)
+            warnings.extend(self._rule_warnings.get(cache_key, []))
             self._table_cache[cache_key] = {"data": data, "warnings": warnings}
             return (data, warnings)
         except json.JSONDecodeError as e:
@@ -278,10 +337,41 @@ class Workspace:
 
     def save_table(self, system_id: str, module_id: str, data: dict) -> None:
         from core.validation import validate_table
+        from core.models import TableData
 
         errs = validate_table(data)
         if errs:
             raise ValueError("Validation failed: {}".format("; ".join(errs)))
+
+        rules_config = self.get_rules()
+        rule_errs: List[str] = []
+        rule_warnings: List[str] = []
+        if rules_config:
+            from core.rules_engine import validate_rules, RulesContext
+            from core.models import TableData as TD
+
+            def _ctx_get_table(sid, mid, tname):
+                path = self._table_path(sid, mid, tname)
+                if not path.exists():
+                    return None
+                try:
+                    raw = json.loads(path.read_text(encoding="utf-8"))
+                    return TD.from_dict(raw)
+                except Exception:
+                    return None
+
+            td = TableData.from_dict(data)
+            context = RulesContext(_get_table=_ctx_get_table)
+            violations = validate_rules(rules_config, td, context)
+            for v in violations:
+                if v.severity == "warning":
+                    rule_warnings.append("[{}] {}".format(v.rule_name, v.message))
+                else:
+                    rule_errs.append("[{}] {}".format(v.rule_name, v.message))
+
+        if rule_errs:
+            raise ValueError("Rule validation failed: {}".format("; ".join(rule_errs)))
+
         if not _RE_SYSTEM_ID.match(system_id):
             raise ValueError("system_id '{}' does not match pattern ^[a-z0-9_-]+$".format(system_id))
         if not _RE_SYSTEM_ID.match(module_id):
@@ -292,6 +382,9 @@ class Workspace:
             raise ValueError("data.module_id '{}' does not match parameter '{}'".format(data["module_id"], module_id))
 
         table_name = data["table_name"]
+        cache_key = self._cache_key(system_id, module_id, table_name)
+        self._rule_warnings[cache_key] = rule_warnings
+
         mod_dir = self._module_path(system_id, module_id)
         mod_dir.mkdir(parents=True, exist_ok=True)
 
@@ -308,6 +401,38 @@ class Workspace:
             raise FileNotFoundError("Table file not found: {}".format(path))
         path.unlink()
         self._invalidate_module_cache(system_id, module_id)
+
+    def move_table(self, system_id: str, from_module: str, to_module: str, table_name: str) -> None:
+        src = self._table_path(system_id, from_module, table_name)
+        if not src.exists():
+            raise FileNotFoundError("Source table not found: {}".format(src))
+        dst_dir = self._module_path(system_id, to_module)
+        dst_dir.mkdir(parents=True, exist_ok=True)
+        dst = self._table_path(system_id, to_module, table_name)
+        if dst.exists():
+            raise ValueError("Table already exists in target module: {}".format(dst))
+        shutil.move(str(src), str(dst))
+        self._invalidate_module_cache(system_id, from_module)
+        self._invalidate_module_cache(system_id, to_module)
+
+    def ensure_module(self, system_id: str, module_id: str, module_name: str = "") -> None:
+        data = self._read_systems_json()
+        sys_entry = None
+        for s in data.get("systems", []):
+            if s["system_id"] == system_id:
+                sys_entry = s
+                break
+        if sys_entry is None:
+            raise ValueError("System not found: {}".format(system_id))
+        existing = [m for m in sys_entry.get("modules", []) if m["module_id"] == module_id]
+        if existing:
+            return
+        sys_entry.setdefault("modules", []).append({
+            "module_id": module_id,
+            "module_name": module_name or module_id,
+        })
+        self._write_systems_json(data)
+        self._module_path(system_id, module_id).mkdir(parents=True, exist_ok=True)
 
     # ------------------------------------------------------------------ #
     # Queries

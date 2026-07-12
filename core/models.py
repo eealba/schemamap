@@ -34,6 +34,8 @@ class ColumnDef:
     is_app_sequence: bool = False
     sequence_format: Optional[str] = None
     timezone: Optional[str] = None   # only for TIMESTAMP WITH TIME ZONE
+    unique_constraint: bool = False
+    check_constraint: Optional[str] = None
 
     @staticmethod
     def from_dict(d: dict) -> "ColumnDef":
@@ -49,6 +51,8 @@ class ColumnDef:
             is_app_sequence=d.get("is_app_sequence", False),
             sequence_format=d.get("sequence_format"),
             timezone=d.get("timezone"),
+            unique_constraint=d.get("unique_constraint", False),
+            check_constraint=d.get("check_constraint"),
         )
 
     def to_dict(self) -> dict:
@@ -72,6 +76,10 @@ class ColumnDef:
             d["sequence_format"] = self.sequence_format
         if self.timezone is not None:
             d["timezone"] = self.timezone
+        if self.unique_constraint:
+            d["unique_constraint"] = True
+        if self.check_constraint is not None:
+            d["check_constraint"] = self.check_constraint
         return d
 
 

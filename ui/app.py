@@ -4,6 +4,7 @@ import tkinter.messagebox as tkmb
 from pathlib import Path
 from typing import Optional
 
+from core import __version__
 from core.workspace import Workspace, WorkspaceError
 from ui.config import Config
 from ui.folder_chooser import FolderChooser
@@ -15,11 +16,12 @@ class App:
         self._config = Config()
         self._workspace: Optional[Workspace] = None
         self._root = tk.Tk()
-        self._root.title("SchemaMap")
+        self._root.title("SchemaMap v{}".format(__version__))
         self._root.geometry("1200x700")
         self._root.minsize(800, 500)
 
-        # suppress macOS NSButton height warnings
+        self._setup_mac_menu()
+
         try:
             from tkinter import ttk
             style = ttk.Style()
@@ -41,6 +43,37 @@ class App:
         else:
             self._root.destroy()
             sys.exit(0)
+
+    def _setup_mac_menu(self) -> None:
+        menubar = tk.Menu(self._root)
+        self._root.config(menu=menubar)
+
+        about_text = (
+            "SchemaMap v{}\n\n"
+            "Database schema metadata manager.\n"
+            "GUI: tkinter (stdlib-only)\n\n"
+            "Author: Edgar Enrique Alba Barrile"
+        ).format(__version__)
+
+        def _show_about():
+            tkmb.showinfo("About SchemaMap", about_text)
+
+        self._root.createcommand("tkAboutDialog", _show_about)
+
+        if sys.platform == "darwin":
+            app_menu = tk.Menu(menubar, name="apple")
+            menubar.add_cascade(menu=app_menu)
+            app_menu.add_command(label="About SchemaMap", command=_show_about)
+            app_menu.add_separator()
+
+        file_menu = tk.Menu(menubar, tearoff=0)
+        menubar.add_cascade(label="File", menu=file_menu)
+        file_menu.add_command(label="Change Workspace\u2026", command=self._change_workspace_cmd)
+        file_menu.add_separator()
+        file_menu.add_command(label="Quit", command=self._on_close)
+
+    def _change_workspace_cmd(self) -> None:
+        self._main_window._change_workspace()
 
     def _try_init_workspace(self, path: str) -> None:
         try:

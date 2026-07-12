@@ -62,7 +62,7 @@ class ColumnEditor(tk.Toplevel):
         # Autoincrement  (INTEGER / NUMBER only)
         self._autoinc_var = tk.BooleanVar(value=False)
         self._autoinc_cb = ttk.Checkbutton(
-            frame, text="Autoincrement (BD genera el valor)",
+            frame, text="Autoincrement (DB generates value)",
             variable=self._autoinc_var, command=self._on_autoinc)
         self._autoinc_cb.grid(row=r, column=0, columnspan=2, sticky=tk.W)
         r += 1
@@ -70,17 +70,31 @@ class ColumnEditor(tk.Toplevel):
         # App sequence
         self._appseq_var = tk.BooleanVar(value=False)
         self._appseq_cb = ttk.Checkbutton(
-            frame, text="Secuencial de negocio (la app genera el valor)",
+            frame, text="App sequence (app generates the value)",
             variable=self._appseq_var, command=self._on_appseq)
         self._appseq_cb.grid(row=r, column=0, columnspan=2, sticky=tk.W)
         r += 1
 
+        # Unique constraint
+        self._unique_var = tk.BooleanVar(value=False)
+        ttk.Checkbutton(frame, text="UNIQUE constraint",
+                        variable=self._unique_var).grid(row=r, column=0, columnspan=2, sticky=tk.W)
+        r += 1
+
+        # Check constraint
+        ttk.Label(frame, text="CHECK constraint:").grid(row=r, column=0, sticky=tk.W, pady=2)
+        self._check_var = tk.StringVar()
+        ttk.Entry(frame, textvariable=self._check_var).grid(row=r, column=1, sticky=(tk.W, tk.E), pady=2)
+        ttk.Label(frame, text='e.g. "VALUE > 0"',
+                  foreground="gray").grid(row=r+1, column=1, sticky=tk.W)
+        r += 2
+
         # Sequence format (shown when app sequence checked)
-        ttk.Label(frame, text="Formato secuencia:").grid(row=r, column=0, sticky=tk.W, pady=2)
+        ttk.Label(frame, text="Sequence format:").grid(row=r, column=0, sticky=tk.W, pady=2)
         self._seqfmt_var = tk.StringVar()
         self._seqfmt_entry = ttk.Entry(frame, textvariable=self._seqfmt_var)
         self._seqfmt_entry.grid(row=r, column=1, sticky=(tk.W, tk.E), pady=2)
-        ttk.Label(frame, text='ej: "FAC-{YYYY}-{SEQ:05}"',
+        ttk.Label(frame, text='e.g. "FAC-{YYYY}-{SEQ:05}"',
                   foreground="gray").grid(row=r+1, column=1, sticky=tk.W)
         r += 2
 
@@ -135,6 +149,8 @@ class ColumnEditor(tk.Toplevel):
         self._hidden_var.set(col.is_hidden)
         self._autoinc_var.set(col.is_autoincrement)
         self._appseq_var.set(col.is_app_sequence)
+        self._unique_var.set(col.unique_constraint)
+        self._check_var.set(col.check_constraint or "")
         self._seqfmt_var.set(col.sequence_format or "")
         self._tz_var.set(col.timezone or "UTC")
         self._length_var.set(str(col.length) if col.length is not None else "")
@@ -189,17 +205,17 @@ class ColumnEditor(tk.Toplevel):
         try:
             return int(s)
         except ValueError:
-            tkmb.showerror("Error", "{} debe ser entero.".format(label), parent=self)
+            tkmb.showerror("Error", "{} must be integer.".format(label), parent=self)
             raise
 
     def _save(self) -> None:
         name = self._name_var.get().strip()
         if not name:
-            tkmb.showerror("Error", "Nombre de columna requerido.", parent=self)
+            tkmb.showerror("Error", "Column name required.", parent=self)
             return
         col_type = self._type_var.get()
         if not col_type:
-            tkmb.showerror("Error", "Tipo de dato requerido.", parent=self)
+            tkmb.showerror("Error", "Data type required.", parent=self)
             return
 
         try:
@@ -211,6 +227,7 @@ class ColumnEditor(tk.Toplevel):
 
         is_tstz = col_type == "TIMESTAMP WITH TIME ZONE"
         is_appseq = self._appseq_var.get()
+        check_raw = self._check_var.get().strip()
 
         col = ColumnDef(
             name=name,
@@ -224,6 +241,8 @@ class ColumnEditor(tk.Toplevel):
             length=length,
             precision=precision,
             scale=scale,
+            unique_constraint=self._unique_var.get(),
+            check_constraint=check_raw or None,
         )
 
         if self._edit_index is not None and 0 <= self._edit_index < len(self._td.columns):

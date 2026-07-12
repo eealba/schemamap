@@ -6,6 +6,7 @@ from ui.general_tab import GeneralTab
 from ui.columns_tab import ColumnsTab
 from ui.keys_tab import KeysTab
 from ui.queries_tab import QueriesTab
+from ui.rules_tab import RulesTab
 
 
 _PADDING = 2
@@ -20,19 +21,21 @@ class DetailPanel(ttk.Frame):
         self._notebook.pack(fill=tk.BOTH, expand=True)
 
         self._placeholder = ttk.Frame(self._notebook)
-        ttk.Label(self._placeholder, text="Selecciona un sistema, módulo o tabla",
+        ttk.Label(self._placeholder, text="Select a system, module, or table",
                   anchor=tk.CENTER, justify=tk.CENTER).pack(expand=True)
 
         self._general_tab  = GeneralTab(self._notebook, workspace)
         self._columns_tab  = ColumnsTab(self._notebook, workspace)
         self._keys_tab     = KeysTab(self._notebook, workspace)
         self._queries_tab  = QueriesTab(self._notebook, workspace)
+        self._rules_tab    = RulesTab(self._notebook, workspace)
 
         self._notebook.add(self._placeholder,   text="")
         self._notebook.add(self._general_tab,   text="General")
-        self._notebook.add(self._columns_tab,   text="Columnas")
+        self._notebook.add(self._columns_tab,   text="Columns")
         self._notebook.add(self._keys_tab,      text="Keys/Indexes")
         self._notebook.add(self._queries_tab,   text="Queries")
+        self._notebook.add(self._rules_tab,     text="\u2699 Rules")
 
         self.show_placeholder()
 

@@ -27,6 +27,8 @@
           "is_app_sequence": { "type": "boolean" },
           "sequence_format": { "type": "string" },
           "timezone": { "type": "string" },
+          "unique_constraint": { "type": "boolean" },
+          "check_constraint": { "type": "string" },
           "length": { "type": "integer", "minimum": 0 },
           "precision": { "type": "integer", "minimum": 0 },
           "scale": { "type": "integer", "minimum": 0 }

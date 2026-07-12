@@ -166,7 +166,7 @@ class KeysTab(ttk.Frame):
             return
         col_names = [c.name for c in td.columns]
         if not col_names:
-            tkmb.showinfo("Sin columnas", "Añade columnas antes de crear un índice.")
+            tkmb.showinfo("No columns", "Add columns before creating an index.")
             return
         dlg = IndexEditor(self, col_names)
         self.wait_window(dlg)
