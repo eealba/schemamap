@@ -126,7 +126,9 @@ class TableList(ttk.Frame):
         self._grid.bind("<Button-3>", self._on_context_menu)
 
         self._load_modules()
-        self._auto_select_single_module()
+        # Defer auto-select until the parent is fully constructed so the
+        # on_select callback (which may touch the detail panel) is safe.
+        self.after_idle(self._auto_select_single_module)
 
     def _load_modules(self) -> None:
         self._module_options: List[Tuple[str, str, str]] = []
