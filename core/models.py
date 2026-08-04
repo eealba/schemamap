@@ -17,8 +17,11 @@ class ModuleInfo:
     module_name: str
 
 
-# TableInfo already existed in workspace.py; keep it there for list_tables().
-# For full table data we use TableData below.
+@dataclass
+class TableInfo:
+    table_name: str
+    description: str
+    kingdom: Optional[int] = None
 
 
 @dataclass
@@ -116,6 +119,25 @@ class ForeignKey:
             "target_table": self.target_table,
             "target_columns": self.target_columns,
         }
+
+
+@dataclass
+class RelationEdge:
+    constraint_name: str
+    columns: List[str]
+    target_columns: List[str]
+    table: TableInfo
+
+
+@dataclass
+class TableRelations:
+    system_id: str
+    module_id: str
+    table_name: str
+    dependencies: List[RelationEdge]
+    dependents: List[RelationEdge]
+    kingdom: Optional[int] = None
+    description: str = ""
 
 
 @dataclass

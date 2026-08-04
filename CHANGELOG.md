@@ -5,6 +5,27 @@ All notable changes to SchemaMap are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-08-04
+
+### Added
+- **Relations tab** in the right-hand detail notebook, visible only when a
+  table is selected. Renders a dependency graph with the selected table in the
+  center, the tables it depends on (its foreign-key targets) above, and the
+  tables that depend on it (reverse FK references) below. Nodes show the table
+  name and the descriptive kingdom label; edges annotate the FK constraint
+  name and the involved columns (`local → target`). Empty regions render a
+  muted "(none)" note.
+- **Lazy render guard**: the graph is only computed and drawn when the
+  Relations tab is the active notebook tab **and** a table is selected.
+  Switching away clears the canvas so no stale graph lingers.
+- **Core relationship resolver** (`core.workspace.Workspace.get_table_relations`)
+  returning typed `TableRelations` / `RelationEdge` values. Backed by a
+  lazily-built reverse-FK index, invalidated alongside the existing table
+  cache on save / delete / move so it stays coherent at zero extra cost.
+  Dangling FK targets (missing table file) are skipped in both directions.
+- Self-check test (`tests/test_table_relations.py`) covering dependencies,
+  dependents, dangling targets, and cache invalidation on save.
+
 ## [0.3.0] - 2026-08-04
 
 ### Added
