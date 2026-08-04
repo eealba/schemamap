@@ -17,6 +17,19 @@ class WorkspaceError(Exception):
 class TableInfo:
     table_name: str
     description: str
+    kingdom: Optional[int] = None
+
+
+KINGDOM_LABELS = {
+    1: "Kingdom 1 \u2014 Entities",
+    2: "Kingdom 2 \u2014 Roles/Associations",
+    3: "Kingdom 3 \u2014 Catalogs/Lookups",
+}
+UNCLASSIFIED_LABEL = "Unclassified"
+
+
+def kingdom_label(kingdom: Optional[int]) -> str:
+    return KINGDOM_LABELS.get(kingdom, UNCLASSIFIED_LABEL) if kingdom in KINGDOM_LABELS else UNCLASSIFIED_LABEL
 
 
 ReadResult = Tuple[Optional[Dict[str, Any]], List[str]]
@@ -297,11 +310,15 @@ class Workspace:
                         warnings.extend(self._rule_warnings.get(cache_key, []))
                         self._table_cache[cache_key] = {"data": content, "warnings": warnings}
                         desc = content.get("description", "")
+                        kingdom = content.get("kingdom")
+                        if kingdom is not None and kingdom not in KINGDOM_LABELS:
+                            kingdom = None
                     except (json.JSONDecodeError, OSError):
                         self._table_cache[cache_key] = {"data": {}, "warnings": ["Parse error in {}".format(entry.name)]}
                         desc = ""
+                        kingdom = None
 
-                    tables.append(TableInfo(table_name=table_name, description=desc))
+                    tables.append(TableInfo(table_name=table_name, description=desc, kingdom=kingdom))
         except PermissionError:
             pass
 
