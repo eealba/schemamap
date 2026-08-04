@@ -1,4 +1,4 @@
-__version__ = "0.6.0"
+__version__ = "0.6.1"
 
 from core.workspace import Workspace, WorkspaceError, ReadResult
 from core.models import (

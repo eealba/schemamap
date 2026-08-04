@@ -122,7 +122,9 @@ class KeysTab(ttk.Frame):
             return
         editor = ForeignKeyEditor(self, self._workspace, td, self._sys_id, self._mod_id)
         self.wait_window(editor)
-        self._save_td(td)
+        if editor.result is not None:
+            td.foreign_keys.append(editor.result)
+            self._save_td(td)
 
     def _edit_fk(self) -> None:
         sel = self._fk_tree.selection()
@@ -134,15 +136,13 @@ class KeysTab(ttk.Frame):
         idx = self._fk_tree.index(sel[0])
         if not (0 <= idx < len(td.foreign_keys)):
             return
-        # remove the fk, open editor (which appends new one), then save
-        original = td.foreign_keys.pop(idx)
         editor = ForeignKeyEditor(self, self._workspace, td,
-                                  self._sys_id, self._mod_id, prefill=original)
+                                  self._sys_id, self._mod_id,
+                                  prefill=td.foreign_keys[idx])
         self.wait_window(editor)
-        # if user cancelled, editor didn't append — restore original
-        if len(td.foreign_keys) == idx:
-            td.foreign_keys.insert(idx, original)
-        self._save_td(td)
+        if editor.result is not None:
+            td.foreign_keys[idx] = editor.result
+            self._save_td(td)
 
     def _delete_fk(self) -> None:
         sel = self._fk_tree.selection()
