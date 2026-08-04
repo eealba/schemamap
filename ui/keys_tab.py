@@ -4,6 +4,7 @@ import tkinter.simpledialog as tksd
 from tkinter import ttk
 from typing import List, Optional, Tuple
 
+from core.fk_naming import generate_index_name
 from core.models import TableData, ForeignKey, IndexDef
 from core.workspace import Workspace
 from ui.foreign_key_editor import ForeignKeyEditor
@@ -138,7 +139,8 @@ class KeysTab(ttk.Frame):
             return
         editor = ForeignKeyEditor(self, self._workspace, td,
                                   self._sys_id, self._mod_id,
-                                  prefill=td.foreign_keys[idx])
+                                  prefill=td.foreign_keys[idx],
+                                  index=idx)
         self.wait_window(editor)
         if editor.result is not None:
             td.foreign_keys[idx] = editor.result
@@ -168,7 +170,7 @@ class KeysTab(ttk.Frame):
         if not col_names:
             tkmb.showinfo("No columns", "Add columns before creating an index.")
             return
-        dlg = IndexEditor(self, col_names)
+        dlg = IndexEditor(self, col_names, td.table_name, len(td.indexes))
         self.wait_window(dlg)
         if dlg.result is not None:
             td.indexes.append(dlg.result)
@@ -185,7 +187,7 @@ class KeysTab(ttk.Frame):
         if not (0 <= idx < len(td.indexes)):
             return
         col_names = [c.name for c in td.columns]
-        dlg = IndexEditor(self, col_names, prefill=td.indexes[idx])
+        dlg = IndexEditor(self, col_names, td.table_name, idx, prefill=td.indexes[idx])
         self.wait_window(dlg)
         if dlg.result is not None:
             td.indexes[idx] = dlg.result
@@ -248,14 +250,31 @@ class IndexEditor(tk.Toplevel):
     Ordered index editor.
     Left list: available columns.  Right list: index columns in order with ASC/DESC.
     Add → moves to right.  Remove → moves back to left.  Up/Down → reorder right list.
+
+    The Index Name is pre-filled with the next free
+    ``IX_<TABLE>_<NN>`` on add; on edit it shows the existing name.
+    The user can accept the auto-name or type any other. Duplicate
+    names on the same table are rejected on save.
     """
     def __init__(self, parent: tk.Widget, columns: List[str],
-                 prefill: Optional[IndexDef] = None) -> None:
+                 source_table: str, index: int,
+                 prefill: Optional[IndexDef] = None,
+                 existing_names: Optional[List[str]] = None) -> None:
         super().__init__(parent)
         self.title("Edit Index" if prefill else "Add Index")
         self.result: Optional[IndexDef] = None
         self.transient(parent)
         self.grab_set()
+
+        # Pre-fill name: edit -> existing, add -> next free.
+        if prefill:
+            initial_name = prefill.index_name
+        else:
+            try:
+                initial_name = generate_index_name(source_table, index)
+            except ValueError:
+                initial_name = ""
+        self._existing_names = set(existing_names or [])
 
         frame = ttk.Frame(self, padding=8)
         frame.pack(fill=tk.BOTH, expand=True)
@@ -268,8 +287,12 @@ class IndexEditor(tk.Toplevel):
         top.columnconfigure(1, weight=1)
 
         ttk.Label(top, text="Index Name:").grid(row=0, column=0, sticky=tk.W, padx=(0, 4))
-        self._name_var = tk.StringVar(value=prefill.index_name if prefill else "")
-        ttk.Entry(top, textvariable=self._name_var).grid(row=0, column=1, sticky=(tk.W, tk.E))
+        self._name_var = tk.StringVar(value=initial_name)
+        self._name_entry = ttk.Entry(top, textvariable=self._name_var)
+        self._name_entry.grid(row=0, column=1, sticky=(tk.W, tk.E))
+        if not prefill:
+            self._name_entry.select_range(0, tk.END)
+            self._name_entry.focus_set()
 
         self._unique_var = tk.BooleanVar(value=prefill.is_unique if prefill else False)
         ttk.Checkbutton(top, text="Unique", variable=self._unique_var).grid(
@@ -375,6 +398,11 @@ class IndexEditor(tk.Toplevel):
         name = self._name_var.get().strip()
         if not name:
             tkmb.showerror("Error", "Index name required.", parent=self)
+            return
+        if name in self._existing_names:
+            tkmb.showerror("Error",
+                           "An index named '{}' already exists on this table.".format(name),
+                           parent=self)
             return
         if self._idx_lb.size() == 0:
             tkmb.showerror("Error", "Add at least one column.", parent=self)

@@ -5,6 +5,52 @@ All notable changes to SchemaMap are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] - 2026-08-04
+
+### Added
+- **`core.fk_naming.generate_fk_constraint_name(source_table, existing_fks_count)`**
+  and **`core.fk_naming.generate_index_name(source_table, existing_indexes_count)`** —
+  Oracle-compliant name generators for foreign keys and indexes.
+  FK names are `FK_<TABLE>_<NN>`, index names are `IX_<TABLE>_<NN>`,
+  where `<TABLE>` is the source table upper-cased and truncated
+  to 23 characters, and `<NN>` is the 1-based, zero-padded,
+  2-digit positional index of the entry inside the source table's
+  `foreign_keys` / `indexes` array. The result never exceeds 30
+  characters (29 in the common 2-digit case). Both functions are
+  pure stdlib, UI-agnostic (no tkinter import), share a single
+  `_positional_name(prefix, ...)` helper, and are re-exported
+  from `core/__init__.py` along with the small `all_fk_names_for`
+  and `all_index_names_for` list helpers.
+- **`scripts/regenerate_fk_names.py`** — one-shot CLI that walks
+  a SchemaMap workspace and rewrites every
+  `foreign_keys[*].constraint_name` using the FK generator.
+- **`scripts/regenerate_index_names.py`** — one-shot CLI for
+  `indexes[*].index_name` using the index generator.
+- Both scripts skip `queries.json`, `metadata.json`, and
+  `*.values.json`; only write a table file when at least one name
+  actually changes; are idempotent on re-run; accept
+  `--workspace PATH` and `--dry-run` flags.
+
+### Changed
+- **FK editor is now a pre-filled, editable form**
+  (`ui/foreign_key_editor.py`). The previous read-only "Generated
+  Name" preview field is gone. On add, the Constraint Name field
+  is pre-filled with the next free `FK_<TABLE>_<NN>` (selected and
+  focused); on edit, it shows the existing name. The user can
+  accept the suggestion or type any other. Empty names and
+  duplicates on the same table are rejected on save. The editor
+  accepts an optional `index` keyword argument so the pre-filled
+  name matches the FK's slot; `ui/keys_tab.py:_edit_fk` passes
+  the actual array index. The editor no longer pre-fills
+  `FK_{table_name}` and no longer carries its own copy of the
+  algorithm.
+- **Index editor mirrors the FK editor**
+  (`ui/keys_tab.py:IndexEditor`). On add, the Index Name field is
+  pre-filled with the next free `IX_<TABLE>_<NN>`; on edit, it
+  shows the existing name. Duplicate names on the same table are
+  rejected on save. `ui/keys_tab.py:_add_index` and `_edit_index`
+  pass the new arguments.
+
 ## [0.6.2] - 2026-08-04
 
 ### Fixed

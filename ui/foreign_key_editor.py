@@ -1,8 +1,9 @@
 import tkinter as tk
 import tkinter.messagebox as tkmb
 from tkinter import ttk
-from typing import Any, Optional
+from typing import Any, List, Optional
 
+from core.fk_naming import generate_fk_constraint_name
 from core.models import TableData, ForeignKey
 from core.workspace import Workspace
 
@@ -13,10 +14,16 @@ class ForeignKeyEditor(tk.Toplevel):
     The editor is a pure value producer. It never mutates
     `TableData.foreign_keys`. Callers MUST check `self.result` after
     `wait_window`: if non-None, the user confirmed; if None, cancelled.
+
+    On add, the Constraint Name is pre-filled with the next free
+    ``FK_<TABLE>_<NN>`` for the source table. The user can accept
+    that name or type any other. On edit, the existing name is
+    pre-filled and the user is free to change it.
     """
     def __init__(self, parent: tk.Widget, workspace: Workspace,
                  td: TableData, sys_id: str, mod_id: str,
-                 prefill: Optional[ForeignKey] = None) -> None:
+                 prefill: Optional[ForeignKey] = None,
+                 index: Optional[int] = None) -> None:
         super().__init__(parent)
         self.title("Edit Foreign Key" if prefill else "Add Foreign Key")
         self.transient(parent)
@@ -24,6 +31,21 @@ class ForeignKeyEditor(tk.Toplevel):
         self.result: Optional[ForeignKey] = None
         self._workspace = workspace
         self._td = td
+        # The 0-based array position this FK will occupy on save.
+        # For an add, that's ``len(td.foreign_keys)``; for an edit,
+        # the caller passes the actual slot.
+        self._fk_index = index if index is not None else len(td.foreign_keys)
+
+        # Pre-fill name: edit -> existing, add -> next free.
+        existing_names = {fk.constraint_name for fk in td.foreign_keys}
+        if prefill:
+            initial_name = prefill.constraint_name
+        else:
+            try:
+                initial_name = generate_fk_constraint_name(td.table_name, self._fk_index)
+            except ValueError:
+                initial_name = ""
+        self._existing_names = existing_names
 
         frame = ttk.Frame(self, padding=8)
         frame.pack(fill=tk.BOTH, expand=True)
@@ -33,17 +55,21 @@ class ForeignKeyEditor(tk.Toplevel):
 
         row = 0
         lbl_row("Constraint Name", row)
-        self._constraint_var = tk.StringVar(
-            value=prefill.constraint_name if prefill else "FK_{}".format(td.table_name))
-        ttk.Entry(frame, textvariable=self._constraint_var).grid(row=row, column=1, sticky=(tk.W, tk.E))
+        self._constraint_var = tk.StringVar(value=initial_name)
+        self._constraint_entry = ttk.Entry(frame, textvariable=self._constraint_var)
+        self._constraint_entry.grid(row=row, column=1, sticky=(tk.W, tk.E))
+        if not prefill:
+            self._constraint_entry.select_range(0, tk.END)
+            self._constraint_entry.focus_set()
         row += 1
 
         lbl_row("Source Column", row)
         self._src_var = tk.StringVar(
             value=prefill.columns[0] if prefill and prefill.columns else "")
-        ttk.Combobox(frame, textvariable=self._src_var,
-                     values=[c.name for c in td.columns],
-                     state="readonly").grid(row=row, column=1, sticky=(tk.W, tk.E))
+        self._src_cb = ttk.Combobox(frame, textvariable=self._src_var,
+                                    values=[c.name for c in td.columns],
+                                    state="readonly")
+        self._src_cb.grid(row=row, column=1, sticky=(tk.W, tk.E))
         row += 1
 
         lbl_row("Target System", row)
@@ -135,26 +161,34 @@ class ForeignKeyEditor(tk.Toplevel):
         self._tcol_var.set("")
 
     def _save(self) -> None:
-        vals = {
-            "Constraint Name": self._constraint_var.get().strip(),
+        routing = {
             "Source Column":   self._src_var.get().strip(),
             "Target System":   self._tsys_var.get().strip(),
             "Target Module":   self._tmod_var.get().strip(),
             "Target Table":    self._ttbl_var.get().strip(),
             "Target Column":   self._tcol_var.get().strip(),
         }
-        missing = [k for k, v in vals.items() if not v]
+        missing = [k for k, v in routing.items() if not v]
         if missing:
             tkmb.showerror("Validation Error",
                            "{} required.".format(", ".join(missing)), parent=self)
             return
+        name = self._constraint_var.get().strip()
+        if not name:
+            tkmb.showerror("Validation Error",
+                           "Constraint Name required.", parent=self)
+            return
+        if name in self._existing_names:
+            tkmb.showerror("Validation Error",
+                           "An FK named '{}' already exists on this table.".format(name),
+                           parent=self)
+            return
         self.result = ForeignKey(
-            constraint_name=vals["Constraint Name"],
-            columns=[vals["Source Column"]],
-            target_system=vals["Target System"],
-            target_module=vals["Target Module"],
-            target_table=vals["Target Table"],
-            target_columns=[vals["Target Column"]],
+            constraint_name=name,
+            columns=[routing["Source Column"]],
+            target_system=routing["Target System"],
+            target_module=routing["Target Module"],
+            target_table=routing["Target Table"],
+            target_columns=[routing["Target Column"]],
         )
         self.destroy()
-
