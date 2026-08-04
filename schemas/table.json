@@ -7,6 +7,7 @@
   "properties": {
     "table_name": { "type": "string" },
     "description": { "type": "string" },
+    "kingdom": { "type": "integer", "enum": [1, 2, 3] },
     "system_id": { "type": "string" },
     "module_id": { "type": "string" },
     "columns": {
@@ -29,6 +30,7 @@
           "timezone": { "type": "string" },
           "unique_constraint": { "type": "boolean" },
           "check_constraint": { "type": "string" },
+          "default_value": { "type": "string" },
           "length": { "type": "integer", "minimum": 0 },
           "precision": { "type": "integer", "minimum": 0 },
           "scale": { "type": "integer", "minimum": 0 }

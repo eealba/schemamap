@@ -86,6 +86,9 @@ def _validate(value: Any, schema: dict, path: str = "") -> List[str]:
         minimum = schema.get("minimum")
         if minimum is not None and value < minimum:
             errors.append("{} must be >= {}, got {}".format(path, minimum, value))
+        enum = schema.get("enum")
+        if enum and value not in enum:
+            errors.append("{} must be one of {}, got '{}'".format(path, sorted(enum), value))
 
     return errors
 

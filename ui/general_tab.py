@@ -4,11 +4,15 @@ from tkinter import ttk
 from typing import Optional
 
 from core.models import TableData, ColumnDef
-from core.workspace import Workspace
+from core.workspace import Workspace, KINGDOM_LABELS, UNCLASSIFIED_LABEL
 
 
 _PADDING = 4
 _TYPES = ["CHAR", "VARCHAR2", "NUMBER", "DATE", "TIMESTAMP", "CLOB", "BLOB", "BOOLEAN"]
+
+_KINGDOM_OPTIONS: list = [(UNCLASSIFIED_LABEL, None)]
+_KINGDOM_OPTIONS.extend((label, k) for k, label in KINGDOM_LABELS.items())
+_KINGDOM_LABELS_BY_ID: dict = {k: label for label, k in _KINGDOM_OPTIONS}
 
 
 class GeneralTab(ttk.Frame):
@@ -19,6 +23,7 @@ class GeneralTab(ttk.Frame):
         self._mod_id: Optional[str] = None
         self._table_name: Optional[str] = None
         self._desc_widget: Optional[tk.Text] = None
+        self._kingdom_var: Optional[tk.StringVar] = None
 
         self._body = ttk.Frame(self)
         self._body.pack(fill=tk.BOTH, expand=True)
@@ -30,6 +35,7 @@ class GeneralTab(ttk.Frame):
         self._body = ttk.Frame(self)
         self._body.pack(fill=tk.BOTH, expand=True, before=self._save_btn)
         self._desc_widget = None
+        self._kingdom_var = None
 
     def _row(self, label: str) -> ttk.Frame:
         f = ttk.Frame(self._body)
@@ -73,6 +79,15 @@ class GeneralTab(ttk.Frame):
         self._readonly("Table Name", td.table_name)
         self._readonly("System",     td.system_id)
         self._readonly("Module",     td.module_id)
+
+        f = self._row("Kingdom")
+        self._kingdom_var = tk.StringVar()
+        current_label = _KINGDOM_LABELS_BY_ID.get(td.kingdom, UNCLASSIFIED_LABEL)
+        cb = ttk.Combobox(f, textvariable=self._kingdom_var, state="readonly",
+                          values=[label for label, _ in _KINGDOM_OPTIONS])
+        cb.set(current_label)
+        cb.pack(side=tk.LEFT, fill=tk.X, expand=True)
+
         self._desc_widget = self._textarea("Description", td.description)
         self._body.update_idletasks()
 
@@ -87,6 +102,9 @@ class GeneralTab(ttk.Frame):
                 tkmb.showerror("Error", "Table not found")
                 return
             td.description = text
+            if self._kingdom_var is not None:
+                selected = self._kingdom_var.get()
+                td.kingdom = next((k for label, k in _KINGDOM_OPTIONS if label == selected), None)
             try:
                 self._workspace.put_table(td)
                 tkmb.showinfo("Saved", "Table saved.")

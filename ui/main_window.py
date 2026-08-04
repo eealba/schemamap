@@ -9,7 +9,7 @@ from core import __version__
 from core.workspace import Workspace
 from ui.config import Config
 from ui.detail_panel import DetailPanel
-from ui.nav_tree import NavTree
+from ui.table_list import TableList
 from ui.folder_chooser import FolderChooser
 from ui.reconciliation import ReconciliationDialog
 
@@ -29,7 +29,7 @@ class MainWindow:
         self._paned = ttk.PanedWindow(root, orient=tk.HORIZONTAL)
         self._paned.pack(fill=tk.BOTH, expand=True)
 
-        self._nav = NavTree(self._paned, workspace, self._on_select)
+        self._nav = TableList(self._paned, workspace, self._on_select, on_workspace_changed=self._reload)
         self._paned.add(self._nav, weight=1)
 
         self._detail = DetailPanel(self._paned, workspace)
@@ -110,7 +110,7 @@ class MainWindow:
             self._reload()
 
     def _reload(self) -> None:
-        self._nav._load_systems()
+        self._nav.reload()
         self._detail.show_placeholder()
 
     def _change_workspace(self) -> None:
@@ -133,14 +133,29 @@ class MainWindow:
 
     def _restore_ui_state(self) -> None:
         state = self._config.ui_state
-        expanded_systems = state.get("expanded_systems", [])
-        selected = state.get("selected_item")
-        self._nav.restore_state(expanded_systems, [])
-        if selected:
-            self._nav.select_iid(selected)
+        if "selected_module" in state:
+            mods = self._nav._module_options  # type: ignore[attr-defined]
+            for label, _, _ in mods:
+                if label == state["selected_module"]:
+                    self._nav._module_var.set(label)  # type: ignore[attr-defined]
+                    self._nav._on_module_change()  # type: ignore[attr-defined]
+                    break
+        if "name_filter" in state and hasattr(self._nav, "_name_var"):
+            self._nav._name_var.set(state["name_filter"])  # type: ignore[attr-defined]
+        if "kingdom_filters" in state and hasattr(self._nav, "_kingdom_vars"):
+            for bucket_key, checked in state["kingdom_filters"].items():
+                key = None if bucket_key == "None" else int(bucket_key)
+                if key in self._nav._kingdom_vars:  # type: ignore[attr-defined]
+                    self._nav._kingdom_vars[key].set(bool(checked))  # type: ignore[attr-defined]
+            self._nav._apply_filters()  # type: ignore[attr-defined]
+        if state.get("selected_table"):
+            try:
+                self._nav._grid.selection_set(state["selected_table"])  # type: ignore[attr-defined]
+                self._nav._grid.see(state["selected_table"])  # type: ignore[attr-defined]
+            except tk.TclError:
+                pass
 
     def get_ui_state(self) -> Dict[str, Any]:
-        return {
-            "expanded_systems": self._nav.expanded_systems,
-            "selected_item": self._nav.selected_iid() or "",
-        }
+        if hasattr(self._nav, "get_ui_state"):
+            return self._nav.get_ui_state()
+        return {}

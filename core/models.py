@@ -157,6 +157,7 @@ class TableData:
     primary_key: List[str]
     foreign_keys: List[ForeignKey]
     indexes: List[IndexDef]
+    kingdom: Optional[int] = None
 
     @staticmethod
     def from_dict(d: dict) -> "TableData":
@@ -172,10 +173,11 @@ class TableData:
             primary_key=pk,
             foreign_keys=[ForeignKey.from_dict(f) for f in d.get("foreign_keys", [])],
             indexes=[IndexDef.from_dict(i) for i in d.get("indexes", [])],
+            kingdom=d.get("kingdom"),
         )
 
     def to_dict(self) -> dict:
-        return {
+        d = {
             "table_name": self.table_name,
             "system_id": self.system_id,
             "module_id": self.module_id,
@@ -185,6 +187,9 @@ class TableData:
             "foreign_keys": [f.to_dict() for f in self.foreign_keys],
             "indexes": [i.to_dict() for i in self.indexes],
         }
+        if self.kingdom is not None:
+            d["kingdom"] = self.kingdom
+        return d
 
 
 @dataclass
