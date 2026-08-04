@@ -1,9 +1,8 @@
 # module-relations-view Specification
 
-## Purpose
 Define the All Tables mode in the Relations tab and the module-wide dependency graph it renders, scoped to the tables currently visible in the left-side table list.
 
-## Requirements
+## ADDED Requirements
 
 ### Requirement: Relations tab offers a By Table / All Tables mode selector
 The Relations tab SHALL display a mode selector at the top of the panel with exactly two options: **By Table** (default) and **All Tables**. The selector SHALL be a pair of mutually-exclusive `ttk.Radiobutton` controls bound to a single value, and the currently selected mode SHALL be visible at all times while the tab is shown.
