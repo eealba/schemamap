@@ -1,6 +1,6 @@
 from ui.app import App
 from ui.main_window import MainWindow
-from ui.nav_tree import NavTree
+from ui.table_list import TableList
 from ui.detail_panel import DetailPanel
 from ui.general_tab import GeneralTab
 from ui.columns_tab import ColumnsTab
@@ -13,7 +13,7 @@ from ui.reconciliation import ReconciliationDialog
 from ui.config import Config
 
 __all__ = [
-    "App", "MainWindow", "NavTree", "DetailPanel",
+    "App", "MainWindow", "TableList", "DetailPanel",
     "GeneralTab", "ColumnsTab", "KeysTab", "QueriesTab",
     "ColumnEditor", "ForeignKeyEditor", "FolderChooser",
     "ReconciliationDialog", "Config",
