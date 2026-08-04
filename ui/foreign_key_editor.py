@@ -8,6 +8,12 @@ from core.workspace import Workspace
 
 
 class ForeignKeyEditor(tk.Toplevel):
+    """Modal FK editor.
+
+    The editor is a pure value producer. It never mutates
+    `TableData.foreign_keys`. Callers MUST check `self.result` after
+    `wait_window`: if non-None, the user confirmed; if None, cancelled.
+    """
     def __init__(self, parent: tk.Widget, workspace: Workspace,
                  td: TableData, sys_id: str, mod_id: str,
                  prefill: Optional[ForeignKey] = None) -> None:
@@ -15,6 +21,7 @@ class ForeignKeyEditor(tk.Toplevel):
         self.title("Edit Foreign Key" if prefill else "Add Foreign Key")
         self.transient(parent)
         self.grab_set()
+        self.result: Optional[ForeignKey] = None
         self._workspace = workspace
         self._td = td
 
@@ -141,13 +148,13 @@ class ForeignKeyEditor(tk.Toplevel):
             tkmb.showerror("Validation Error",
                            "{} required.".format(", ".join(missing)), parent=self)
             return
-        self._td.foreign_keys.append(ForeignKey(
+        self.result = ForeignKey(
             constraint_name=vals["Constraint Name"],
             columns=[vals["Source Column"]],
             target_system=vals["Target System"],
             target_module=vals["Target Module"],
             target_table=vals["Target Table"],
             target_columns=[vals["Target Column"]],
-        ))
+        )
         self.destroy()
 

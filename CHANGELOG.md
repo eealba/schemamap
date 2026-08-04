@@ -5,6 +5,20 @@ All notable changes to SchemaMap are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.1] - 2026-08-04
+
+### Fixed
+- **FK edit dialog no longer deletes the foreign key on Cancel.** The
+  editor (`ui/foreign_key_editor.py`) used to `append` on Save and the
+  caller (`ui/keys_tab.py:_edit_fk`) used to `pop` the FK before opening
+  the dialog, restoring it only when the original was the last entry.
+  Clicking Cancel on any non-last FK silently deleted it. The editor now
+  is a pure value producer (`self.result`); the caller owns the list and
+  replaces the FK in place on Confirm. FK edit Confirm also no longer
+  appends a duplicate. `ForeignKeyEditor` Add path now checks `self.result`
+  before appending. Index edit flow was already correct and is unchanged.
+  Self-check: `tests/test_fk_edit_cancel.py` (8 cases, 100% pass).
+
 ## [0.6.0] - 2026-08-04
 
 ### Added
