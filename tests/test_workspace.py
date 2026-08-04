@@ -149,6 +149,13 @@ class TestWorkspaceDiscovery(unittest.TestCase):
         tables = self.ws.list_tables("crm_system", "mod_customers")
         self.assertEqual(len(tables), 1)
 
+    def test_list_tables_excludes_values_sidecars(self):
+        self.ws.save_table("crm_system", "mod_customers", _valid_table())
+        (self.tmp / "crm_system" / "mod_customers" / "cat_pais.values.json").write_text("{}")
+        tables = self.ws.list_tables("crm_system", "mod_customers")
+        names = [t.table_name for t in tables]
+        self.assertEqual(names, ["CUSTOMERS"])
+
     def test_list_tables_nonexistent_module_returns_empty(self):
         tables = self.ws.list_tables("crm_system", "mod_missing")
         self.assertEqual(tables, [])
