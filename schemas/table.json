@@ -30,6 +30,7 @@
           "timezone": { "type": "string" },
           "unique_constraint": { "type": "boolean" },
           "check_constraint": { "type": "string" },
+          "default_value": { "type": "string" },
           "length": { "type": "integer", "minimum": 0 },
           "precision": { "type": "integer", "minimum": 0 },
           "scale": { "type": "integer", "minimum": 0 }
