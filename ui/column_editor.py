@@ -126,6 +126,14 @@ class ColumnEditor(tk.Toplevel):
         self._scale_entry.grid(row=r, column=1, sticky=tk.W, pady=2)
         r += 1
 
+        # Default value
+        ttk.Label(frame, text="Default value:").grid(row=r, column=0, sticky=tk.W, pady=2)
+        self._defval_var = tk.StringVar()
+        ttk.Entry(frame, textvariable=self._defval_var).grid(row=r, column=1, sticky=(tk.W, tk.E), pady=2)
+        ttk.Label(frame, text='e.g. "true", "false", "SYSDATE"',
+                  foreground="gray").grid(row=r+1, column=1, sticky=tk.W)
+        r += 2
+
         # Buttons
         bf = ttk.Frame(frame)
         bf.grid(row=r, column=0, columnspan=2, pady=(8, 0))
@@ -156,6 +164,7 @@ class ColumnEditor(tk.Toplevel):
         self._length_var.set(str(col.length) if col.length is not None else "")
         self._precision_var.set(str(col.precision) if col.precision is not None else "")
         self._scale_var.set(str(col.scale) if col.scale is not None else "")
+        self._defval_var.set(col.default_value or "")
 
     def _on_type(self, _: Any = None) -> None:
         t = self._type_var.get()
@@ -228,6 +237,7 @@ class ColumnEditor(tk.Toplevel):
         is_tstz = col_type == "TIMESTAMP WITH TIME ZONE"
         is_appseq = self._appseq_var.get()
         check_raw = self._check_var.get().strip()
+        defval_raw = self._defval_var.get().strip()
 
         col = ColumnDef(
             name=name,
@@ -243,6 +253,7 @@ class ColumnEditor(tk.Toplevel):
             scale=scale,
             unique_constraint=self._unique_var.get(),
             check_constraint=check_raw or None,
+            default_value=defval_raw or None,
         )
 
         if self._edit_index is not None and 0 <= self._edit_index < len(self._td.columns):

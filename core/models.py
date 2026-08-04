@@ -36,6 +36,7 @@ class ColumnDef:
     timezone: Optional[str] = None   # only for TIMESTAMP WITH TIME ZONE
     unique_constraint: bool = False
     check_constraint: Optional[str] = None
+    default_value: Optional[str] = None
 
     @staticmethod
     def from_dict(d: dict) -> "ColumnDef":
@@ -53,6 +54,7 @@ class ColumnDef:
             timezone=d.get("timezone"),
             unique_constraint=d.get("unique_constraint", False),
             check_constraint=d.get("check_constraint"),
+            default_value=d.get("default_value"),
         )
 
     def to_dict(self) -> dict:
@@ -80,6 +82,8 @@ class ColumnDef:
             d["unique_constraint"] = True
         if self.check_constraint is not None:
             d["check_constraint"] = self.check_constraint
+        if self.default_value is not None:
+            d["default_value"] = self.default_value
         return d
 
 
