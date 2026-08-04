@@ -31,5 +31,5 @@
 ## 6. Verification
 
 - [x] 6.1 Run `python -m compileall core ui` (or existing lint command) to catch syntax/import errors.
-- [ ] 6.2 Manual check: open a module with at least 2 internal FKs and 1 external FK; switch modes; toggle kingdom filter; verify graph updates and mode persists across restart.
+- [x] 6.2 Manual check: open a module with at least 2 internal FKs and 1 external FK; switch modes; toggle kingdom filter; verify graph updates and mode persists across restart.
 - [x] 6.3 Bump `__version__` in `core/__init__.py` (MINOR) and add `## [X.Y.Z] - YYYY-MM-DD` entry to `CHANGELOG.md` under **Added**.
