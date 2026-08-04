@@ -2,22 +2,17 @@ import json
 import os
 import re
 import shutil
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
+
+from core.models import TableInfo, RelationEdge, TableRelations
 
 _RE_SYSTEM_ID = re.compile(r"^[a-z0-9_-]+$")
 
 
 class WorkspaceError(Exception):
     pass
-
-
-@dataclass
-class TableInfo:
-    table_name: str
-    description: str
-    kingdom: Optional[int] = None
 
 
 KINGDOM_LABELS = {
@@ -46,6 +41,13 @@ class Workspace:
         self._rules_config: Optional[List[Dict[str, Any]]] = None
         # _rule_warnings stores per-table warnings from last rule validation
         self._rule_warnings: Dict[str, List[str]] = {}
+        # Reverse-FK index: target_key (sys/mod/target) -> list[RelationEdge]
+        # Built lazily on first get_table_relations() call, invalidated alongside
+        # _table_cache so it stays coherent with save_table/delete_table/move_table.
+        # ponytail: this is a workspace-wide scan cached in memory; trade-off is
+        # first-call latency vs. per-render cost. Upgrade path: persist to disk
+        # or partition by system to cap scan size.
+        self._reverse_fk_cache: Optional[Dict[str, List[RelationEdge]]] = None
 
         if not self._root.exists():
             raise WorkspaceError("Workspace root does not exist: {}".format(self._root))
@@ -89,6 +91,8 @@ class Workspace:
     def _invalidate_module_cache(self, system_id: str, module_id: str) -> None:
         prefix = "{}/{}".format(system_id, module_id)
         self._table_cache = {k: v for k, v in self._table_cache.items() if not k.startswith(prefix)}
+        if self._reverse_fk_cache is not None:
+            self._reverse_fk_cache = None
 
     def _read_systems_json(self) -> Dict[str, Any]:
         return json.loads(self._systems_path.read_text(encoding="utf-8"))
@@ -546,6 +550,105 @@ class Workspace:
 
     def put_table(self, td: "TableData") -> None:
         self.save_table(td.system_id, td.module_id, td.to_dict())
+
+    # ------------------------------------------------------------------ #
+    # Relationship resolution
+    # ------------------------------------------------------------------ #
+
+    def get_table_relations(self, system_id: str, module_id: str,
+                            table_name: str) -> TableRelations:
+        td = self.get_table(system_id, module_id, table_name)
+        dependencies: List[RelationEdge] = []
+        if td is not None:
+            for fk in td.foreign_keys:
+                target = self._resolve_target_info(
+                    fk.target_system, fk.target_module, fk.target_table
+                )
+                if target is None:
+                    continue
+                dependencies.append(RelationEdge(
+                    constraint_name=fk.constraint_name,
+                    columns=list(fk.columns),
+                    target_columns=list(fk.target_columns),
+                    table=target,
+                ))
+
+        reverse = self._get_reverse_index()
+        target_key = self._cache_key(system_id, module_id, table_name)
+        dependents = list(reverse.get(target_key, []))
+
+        return TableRelations(
+            system_id=system_id,
+            module_id=module_id,
+            table_name=table_name,
+            dependencies=dependencies,
+            dependents=dependents,
+            kingdom=td.kingdom if td is not None else None,
+            description=td.description if td is not None else "",
+        )
+
+    def _resolve_target_info(self, target_system: str, target_module: str,
+                             target_table: str) -> Optional[TableInfo]:
+        if not target_system or not target_module or not target_table:
+            return None
+        path = self._table_path(target_system, target_module, target_table)
+        if not path.exists():
+            return None
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, OSError):
+            return None
+        kingdom = data.get("kingdom")
+        if kingdom is not None and kingdom not in KINGDOM_LABELS:
+            kingdom = None
+        return TableInfo(
+            table_name=target_table,
+            description=data.get("description", ""),
+            kingdom=kingdom,
+        )
+
+    def _get_reverse_index(self) -> Dict[str, List[RelationEdge]]:
+        if self._reverse_fk_cache is not None:
+            return self._reverse_fk_cache
+
+        from core.models import TableData
+
+        index: Dict[str, List[RelationEdge]] = {}
+        for sys_entry in self.list_systems():
+            sid = sys_entry["system_id"]
+            try:
+                modules = self.list_modules(sid)
+            except ValueError:
+                continue
+            for mod_entry in modules:
+                mid = mod_entry["module_id"]
+                for tinfo in self.list_tables(sid, mid):
+                    td = self.get_table(sid, mid, tinfo.table_name)
+                    if td is None:
+                        continue
+                    for fk in td.foreign_keys:
+                        if not fk.target_system or not fk.target_module or not fk.target_table:
+                            continue
+                        if not self._table_path(fk.target_system, fk.target_module, fk.target_table).exists():
+                            continue
+                        target = self._resolve_target_info(
+                            fk.target_system, fk.target_module, fk.target_table
+                        )
+                        if target is None:
+                            continue
+                        key = self._cache_key(fk.target_system, fk.target_module, fk.target_table)
+                        index.setdefault(key, []).append(RelationEdge(
+                            constraint_name=fk.constraint_name,
+                            columns=list(fk.columns),
+                            target_columns=list(fk.target_columns),
+                            table=TableInfo(
+                                table_name=td.table_name,
+                                description=td.description,
+                                kingdom=td.kingdom,
+                            ),
+                        ))
+        self._reverse_fk_cache = index
+        return index
 
     def get_queries(self, system_id: str, module_id: str) -> "Optional[QuerySet]":
         from core.models import QuerySet
