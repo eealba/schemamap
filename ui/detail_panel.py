@@ -1,13 +1,14 @@
 import tkinter as tk
 from tkinter import ttk
 
-from core.workspace import Workspace
-from ui.general_tab import GeneralTab
+from core.workspace import Workspace, is_lookup_table_name
 from ui.columns_tab import ColumnsTab
+from ui.general_tab import GeneralTab
 from ui.keys_tab import KeysTab
 from ui.queries_tab import QueriesTab
-from ui.rules_tab import RulesTab
 from ui.relations_tab import RelationsTab
+from ui.rules_tab import RulesTab
+from ui.values_tab import ValuesTab
 
 
 _PADDING = 2
@@ -35,6 +36,8 @@ class DetailPanel(ttk.Frame):
         self._rules_tab    = RulesTab(self._notebook, workspace)
         self._relations_tab = RelationsTab(self._notebook, workspace)
         self._relations_tab.bind_notebook(self._notebook)
+        self._values_tab    = ValuesTab(self._notebook, workspace)
+        self._values_tab.bind_notebook(self._notebook)
 
         self._notebook.add(self._placeholder,    text="")
         self._notebook.add(self._general_tab,    text="General")
@@ -43,10 +46,11 @@ class DetailPanel(ttk.Frame):
         self._notebook.add(self._queries_tab,    text="Queries")
         self._notebook.add(self._relations_tab,  text="Relations")
         self._notebook.add(self._rules_tab,      text="\u2699 Rules")
+        self._notebook.add(self._values_tab,     text="Values")
 
         self._table_only_tabs = (
             self._general_tab, self._columns_tab, self._keys_tab,
-            self._relations_tab,
+            self._relations_tab, self._values_tab,
         )
 
         self.show_placeholder()
@@ -56,7 +60,8 @@ class DetailPanel(ttk.Frame):
     def _hide_all(self) -> None:
         for tab in (self._general_tab, self._columns_tab,
                     self._keys_tab, self._queries_tab,
-                    self._relations_tab, self._rules_tab):
+                    self._relations_tab, self._rules_tab,
+                    self._values_tab):
             self._notebook.tab(tab, state="hidden")
         self._notebook.tab(self._placeholder, state="normal")
 
@@ -64,7 +69,8 @@ class DetailPanel(ttk.Frame):
         self._notebook.tab(self._placeholder, state="hidden")
         for tab in (self._general_tab, self._columns_tab,
                     self._keys_tab, self._queries_tab,
-                    self._relations_tab, self._rules_tab):
+                    self._relations_tab, self._rules_tab,
+                    self._values_tab):
             self._notebook.tab(tab, state="hidden")
         for tab in tabs:
             self._notebook.tab(tab, state="normal")
@@ -73,16 +79,19 @@ class DetailPanel(ttk.Frame):
 
     def show_placeholder(self) -> None:
         self._relations_tab.clear()
+        self._values_tab.clear()
         self._hide_all()
         self._notebook.select(self._placeholder)
 
     def show_system(self, sys_id: str) -> None:
         self._relations_tab.clear()
+        self._values_tab.clear()
         self._general_tab.show_system(sys_id)
         self._show_tabs(self._general_tab)
         self._notebook.select(self._general_tab)
 
     def show_module(self, sys_id: str, mod_id: str) -> None:
+        self._values_tab.clear()
         self._queries_tab.show_module(sys_id, mod_id)
         if self._relations_tab.get_mode() == "all_tables":
             self._relations_tab.show_module_graph(sys_id, mod_id, self._allowed_names)
@@ -125,9 +134,15 @@ class DetailPanel(ttk.Frame):
         self._columns_tab.show_table(sys_id, mod_id, table_name)
         self._keys_tab.show_table(sys_id, mod_id, table_name)
         self._relations_tab.show_table(sys_id, mod_id, table_name)
-        self._show_tabs(*self._table_only_tabs)
+        self._values_tab.show_table(sys_id, mod_id, table_name)
+        is_lookup = is_lookup_table_name(table_name)
+        tabs = list(self._table_only_tabs)
+        if not is_lookup:
+            tabs = [t for t in tabs if t is not self._values_tab]
+            self._values_tab.clear()
+        self._show_tabs(*tabs)
         # Preserve the previously active tab across table changes so the user
         # doesn't lose the Relations view when selecting a different table.
-        target = prev if prev in self._table_only_tabs else self._general_tab
+        target = prev if prev in tabs else self._general_tab
         self._notebook.select(target)
         self._notebook.update_idletasks()

@@ -1,0 +1,43 @@
+{
+  "rules": [
+    {
+      "type": "naming_case",
+      "enabled": true,
+      "params": { "case": "snake_lower", "target": "table_name" },
+      "severity": "error"
+    },
+    {
+      "type": "naming_case",
+      "enabled": true,
+      "params": { "case": "snake_lower", "target": "column_name" },
+      "severity": "error"
+    },
+    {
+      "type": "naming_case",
+      "enabled": true,
+      "params": { "case": "snake_upper", "target": "constraint_name" },
+      "severity": "error"
+    },
+    {
+      "type": "singular",
+      "enabled": true,
+      "params": {},
+      "severity": "error"
+    },
+    {
+      "type": "kingdom_pk",
+      "enabled": true,
+      "params": {
+        "kingdoms": [
+          {
+            "table_pattern": "^(lkp|lut)_([a-z][a-z0-9_]*)$",
+            "pk_name": "code_{table}",
+            "pk_type": "VARCHAR2",
+            "autoincrement": false
+          }
+        ]
+      },
+      "severity": "error"
+    }
+  ]
+}

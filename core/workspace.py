@@ -9,6 +9,15 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 from core.models import TableInfo, RelationEdge, TableRelations
 
 _RE_SYSTEM_ID = re.compile(r"^[a-z0-9_-]+$")
+_RE_LOOKUP_TABLE = re.compile(r"^(lkp|lut|cat)_[a-z][a-z0-9_]*$")
+
+
+def is_lookup_table_name(table_name: str) -> bool:
+    """Return True iff `table_name` follows the catalog / lookup naming
+    convention (`lkp_*`, `lut_*`, `cat_*`). Centralised so the prefix
+    set is one place to extend.
+    """
+    return bool(_RE_LOOKUP_TABLE.match(table_name or ""))
 
 
 class WorkspaceError(Exception):
@@ -81,6 +90,9 @@ class Workspace:
 
     def _queries_path(self, system_id: str, module_id: str) -> Path:
         return self._module_path(system_id, module_id) / "queries.json"
+
+    def _values_path(self, system_id: str, module_id: str, table_name: str) -> Path:
+        return self._module_path(system_id, module_id) / "{}.values.json".format(table_name)
 
     def _metadata_path(self, system_id: str) -> Path:
         return self._system_path(system_id) / "metadata.json"
@@ -482,6 +494,81 @@ class Workspace:
             json.dumps(data, indent=2, ensure_ascii=False) + "\n",
             encoding="utf-8",
         )
+
+    # ------------------------------------------------------------------ #
+    # Catalog / Lookup Values
+    # ------------------------------------------------------------------ #
+
+    def list_values(self, system_id: str, module_id: str, table_name: str) -> List[str]:
+        if not is_lookup_table_name(table_name):
+            return []
+        path = self._values_path(system_id, module_id, table_name)
+        if not path.exists():
+            return []
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, OSError):
+            return []
+        return [r.get("code", "") for r in data.get("values", []) if r.get("code")]
+
+    def get_values(self, system_id: str, module_id: str, table_name: str) -> "LookupValueSet":
+        from core.models import LookupValueSet
+
+        empty = LookupValueSet(system_id=system_id, module_id=module_id,
+                               table_name=table_name, values=[])
+        if not is_lookup_table_name(table_name):
+            return empty
+        path = self._values_path(system_id, module_id, table_name)
+        if not path.exists():
+            return empty
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as e:
+            raise WorkspaceError("Parse error in {}: {}".format(path.name, e))
+        from core.validation import validate_values
+        errs = validate_values(data)
+        if errs:
+            raise WorkspaceError("Invalid values file {}: {}".format(path.name, "; ".join(errs)))
+        # Normalise identity fields to the on-disk location in case the file
+        # was hand-edited with stale values.
+        data["system_id"] = system_id
+        data["module_id"] = module_id
+        data["table_name"] = table_name
+        return LookupValueSet.from_dict(data)
+
+    def save_values(self, value_set: "LookupValueSet") -> None:
+        from core.validation import validate_values
+
+        if not is_lookup_table_name(value_set.table_name):
+            raise WorkspaceError(
+                "Table '{}' is not a catalog / lookup table (lkp_/lut_/cat_)".format(value_set.table_name)
+            )
+        if not _RE_SYSTEM_ID.match(value_set.system_id):
+            raise ValueError("system_id '{}' does not match pattern ^[a-z0-9_-]+$".format(value_set.system_id))
+        if not _RE_SYSTEM_ID.match(value_set.module_id):
+            raise ValueError("module_id '{}' does not match pattern ^[a-z0-9_-]+$".format(value_set.module_id))
+
+        seen: set = set()
+        for v in value_set.values:
+            if v.code in seen:
+                raise WorkspaceError("Duplicate code in values: '{}'".format(v.code))
+            seen.add(v.code)
+
+        data = value_set.to_dict()
+        errs = validate_values(data)
+        if errs:
+            raise WorkspaceError("Values validation failed: {}".format("; ".join(errs)))
+
+        mod_dir = self._module_path(value_set.system_id, value_set.module_id)
+        mod_dir.mkdir(parents=True, exist_ok=True)
+        path = self._values_path(value_set.system_id, value_set.module_id, value_set.table_name)
+        # Atomic write: write to a sibling temp file, then os.replace.
+        tmp = path.with_suffix(path.suffix + ".tmp")
+        tmp.write_text(
+            json.dumps(data, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+        os.replace(str(tmp), str(path))
 
     # ------------------------------------------------------------------ #
     # System Metadata
