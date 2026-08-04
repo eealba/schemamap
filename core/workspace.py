@@ -315,6 +315,8 @@ class Workspace:
                         continue
                     if entry.name in ("queries.json", "metadata.json"):
                         continue
+                    if entry.name.endswith(".values.json"):
+                        continue
 
                     table_name = entry.name[:-5]
                     cache_key = self._cache_key(system_id, module_id, table_name)

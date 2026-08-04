@@ -5,6 +5,21 @@ All notable changes to SchemaMap are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.2] - 2026-08-04
+
+### Fixed
+- **`Workspace.list_tables` no longer lists values sidecars as tables.**
+  The discovery loop in `core/workspace.py:list_tables` previously
+  enumerated every `*.json` file in a module directory, with the only
+  exclusions being `queries.json` and `metadata.json`. After the
+  catalog-lookup-values feature shipped, every catalog table also has a
+  sibling `<TABLE>.values.json` sidecar; that file was being indexed as a
+  table and surfacing phantom entries like `cat_pais.values` in the UI.
+  The scanner now skips any entry whose name ends with `.values.json`,
+  keeping the on-disk layout intact and the table list accurate.
+  Self-check: `tests/test_workspace.py::TestWorkspaceDiscovery::test_list_tables_excludes_values_sidecars`
+  (fails without the guard with the exact `cat_pais.values` symptom, passes with it).
+
 ## [0.6.1] - 2026-08-04
 
 ### Fixed
