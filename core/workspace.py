@@ -587,6 +587,70 @@ class Workspace:
             description=td.description if td is not None else "",
         )
 
+    def get_module_relations(self, system_id: str, module_id: str,
+                             allowed_tables: "Optional[set]" = None) -> "ModuleRelations":
+        """Module-wide FK graph restricted to the visible in-module tables.
+
+        Nodes are exactly the tables in `allowed_tables` (case-insensitive) that
+        exist in the module; `allowed_tables is None` means "all tables in the
+        module". An edge is emitted only when BOTH endpoints are visible nodes
+        (an internal FK between two shown tables). Foreign keys pointing outside
+        the module, to a filtered-out table, or to a missing table are skipped,
+        so the graph only ever shows boxes that appear in the left-side list.
+        """
+        from core.models import ModuleEdge, ModuleRelations
+
+        module_tables = self.list_tables(system_id, module_id)
+        module_info_by_name = {t.table_name.lower(): t for t in module_tables}
+        if allowed_tables is None:
+            allowed = set(module_info_by_name.keys())
+        else:
+            allowed = {t.lower() for t in allowed_tables} & set(module_info_by_name.keys())
+
+        nodes: Dict[str, TableInfo] = {}
+
+        def _node(info: TableInfo) -> TableInfo:
+            if info.table_name not in nodes:
+                nodes[info.table_name] = TableInfo(
+                    table_name=info.table_name,
+                    description=info.description,
+                    kingdom=info.kingdom,
+                    system_id=system_id,
+                    module_id=module_id,
+                )
+            return nodes[info.table_name]
+
+        # every visible table is a node, even with no relations
+        for lname in allowed:
+            _node(module_info_by_name[lname])
+
+        edges: List[ModuleEdge] = []
+        for lname in allowed:
+            tinfo = module_info_by_name[lname]
+            td = self.get_table(system_id, module_id, tinfo.table_name)
+            if td is None:
+                continue
+            for fk in td.foreign_keys:
+                # both endpoints must be visible in-module tables
+                if fk.target_system != system_id or fk.target_module != module_id:
+                    continue
+                target_lname = fk.target_table.lower()
+                if target_lname not in allowed:
+                    continue
+                edges.append(ModuleEdge(
+                    source=_node(tinfo),
+                    target=_node(module_info_by_name[target_lname]),
+                    constraint_name=fk.constraint_name,
+                    local_columns=list(fk.columns),
+                    target_columns=list(fk.target_columns),
+                    direction="internal",
+                ))
+
+        return ModuleRelations(
+            system_id=system_id, module_id=module_id,
+            nodes=list(nodes.values()), edges=edges,
+        )
+
     def _resolve_target_info(self, target_system: str, target_module: str,
                              target_table: str) -> Optional[TableInfo]:
         if not target_system or not target_module or not target_table:
@@ -605,6 +669,8 @@ class Workspace:
             table_name=target_table,
             description=data.get("description", ""),
             kingdom=kingdom,
+            system_id=target_system,
+            module_id=target_module,
         )
 
     def _get_reverse_index(self) -> Dict[str, List[RelationEdge]]:
@@ -645,6 +711,8 @@ class Workspace:
                                 table_name=td.table_name,
                                 description=td.description,
                                 kingdom=td.kingdom,
+                                system_id=sid,
+                                module_id=mid,
                             ),
                         ))
         self._reverse_fk_cache = index

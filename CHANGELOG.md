@@ -5,6 +5,26 @@ All notable changes to SchemaMap are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-08-04
+
+### Added
+- **All Tables mode** in the Relations tab. A By Table / All Tables radio
+  selector at the top of the panel switches between the existing single-table
+  graph (default) and a new module-wide graph. All Tables renders the union of
+  foreign-key edges across the active module, scoped to the tables currently
+  visible in the left-side list, so the existing name/kingdom filters drive the
+  graph with no extra filter UI. In-module source tables form a central band,
+  outgoing FK targets sit above and incoming dependents below; external
+  (other-module) tables render with a `module/table` subtitle. The graph
+  re-renders on filter change and the selected mode persists across restarts.
+- **Core module-relations resolver**
+  (`core.workspace.Workspace.get_module_relations`) returning typed
+  `ModuleRelations` / `ModuleEdge` values. Reuses the existing reverse-FK index
+  for inbound edges; dangling FKs and edges with no visible endpoint are
+  skipped. `TableInfo` now carries optional `system_id` / `module_id`.
+- Self-check test (`tests/test_module_relations.py`) covering internal,
+  outgoing, incoming, filtered, and dangling edge cases.
+
 ## [0.4.0] - 2026-08-04
 
 ### Added
