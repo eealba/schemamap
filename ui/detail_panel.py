@@ -17,6 +17,9 @@ class DetailPanel(ttk.Frame):
     def __init__(self, parent: tk.Widget, workspace: Workspace) -> None:
         super().__init__(parent, padding=_PADDING)
         self._workspace = workspace
+        # Last known set of visible table names from the left-side list; used
+        # to scope the All Tables module graph.
+        self._allowed_names = None
 
         self._notebook = ttk.Notebook(self)
         self._notebook.pack(fill=tk.BOTH, expand=True)
@@ -80,10 +83,29 @@ class DetailPanel(ttk.Frame):
         self._notebook.select(self._general_tab)
 
     def show_module(self, sys_id: str, mod_id: str) -> None:
-        self._relations_tab.clear()
         self._queries_tab.show_module(sys_id, mod_id)
-        self._show_tabs(self._queries_tab)
-        self._notebook.select(self._queries_tab)
+        if self._relations_tab.get_mode() == "all_tables":
+            self._relations_tab.show_module_graph(sys_id, mod_id, self._allowed_names)
+            self._show_tabs(self._queries_tab, self._relations_tab)
+            self._notebook.select(self._relations_tab)
+        else:
+            self._relations_tab.clear()
+            self._show_tabs(self._queries_tab)
+            self._notebook.select(self._queries_tab)
+
+    # ------------------------------------------------------------------
+    # Relations mode + filter forwarding
+    # ------------------------------------------------------------------
+
+    def get_relations_mode(self) -> str:
+        return self._relations_tab.get_mode()
+
+    def set_relations_mode(self, mode: str) -> None:
+        self._relations_tab.set_mode(mode)
+
+    def on_filter_change(self, names) -> None:
+        self._allowed_names = names
+        self._relations_tab.update_filter(names)
 
     def _current_tab_widget(self) -> "ttk.Frame | None":
         try:

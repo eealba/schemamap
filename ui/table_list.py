@@ -42,6 +42,11 @@ class TableList(ttk.Frame):
 
         self._rows: List[Dict[str, Any]] = []
         self._row_iid_by_key: Dict[str, str] = {}
+        # Single-slot listener notified (debounced) with the set of visible
+        # table names whenever the left-side filters change.
+        self._filter_listener: Optional[Callable[[set], None]] = None
+        self._filter_debounce_id: Optional[str] = None
+        self._visible_table_names: set = set()
 
         toolbar = ttk.Frame(self)
         toolbar.pack(fill=tk.X, pady=(0, 2))
@@ -214,6 +219,27 @@ class TableList(ttk.Frame):
         if not sel:
             self._btn_move.configure(state=tk.DISABLED)
             self._btn_delete.configure(state=tk.DISABLED)
+
+        self._visible_table_names = {row["table_name"] for row in visible}
+        self._notify_filter_listener()
+
+    def set_filter_listener(self, listener: Optional[Callable[[set], None]]) -> None:
+        """Register a single callback invoked with the visible-name set on
+        each filter change (debounced to coalesce keystrokes)."""
+        self._filter_listener = listener
+
+    def _notify_filter_listener(self) -> None:
+        if self._filter_listener is None:
+            return
+        if self._filter_debounce_id is not None:
+            try:
+                self.after_cancel(self._filter_debounce_id)
+            except (ValueError, tk.TclError):
+                pass
+        names = set(self._visible_table_names)
+        self._filter_debounce_id = self.after(
+            150, lambda: self._filter_listener and self._filter_listener(names)
+        )
 
     def _on_row_select(self, _: Any) -> None:
         sel = self._grid.selection()

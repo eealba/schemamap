@@ -2,7 +2,7 @@ import tkinter as tk
 from tkinter import ttk
 from typing import Optional
 
-from core.models import RelationEdge, TableInfo, TableRelations
+from core.models import ModuleRelations, RelationEdge, TableInfo, TableRelations
 from core.workspace import Workspace, kingdom_label
 
 
@@ -39,6 +39,30 @@ _TEXT_COLOR = "#222222"
 _MUTED_COLOR = "#999999"
 
 
+def dependency_levels(names, deps: dict) -> dict:
+    """Longest-dependency-chain level for each name within a group.
+
+    `deps[name]` is the set of tables `name` depends on (its FK targets).
+    Only dependencies that are also in `names` count. Level 0 = depends on
+    nobody in the group; level N depends on something at level N-1. Cycles are
+    broken by treating a back-edge as level 0.
+    """
+    group = set(names)
+    cache: dict = {}
+
+    def _lvl(n: str, stack: frozenset) -> int:
+        if n in cache:
+            return cache[n]
+        if n in stack:                      # cycle guard
+            return 0
+        intra = [d for d in deps.get(n, ()) if d in group]
+        lvl = 0 if not intra else 1 + max(_lvl(d, stack | {n}) for d in intra)
+        cache[n] = lvl
+        return lvl
+
+    return {n: _lvl(n, frozenset()) for n in names}
+
+
 class RelationsTab(ttk.Frame):
     """
     Dependency-graph view for the selected table.
@@ -52,16 +76,27 @@ class RelationsTab(ttk.Frame):
         self._mod_id: Optional[str] = None
         self._table_name: Optional[str] = None
         self._notebook: Optional[ttk.Notebook] = None
+        # All Tables mode: None means "all tables in the active module".
+        self._allowed_names: Optional[set] = None
+
+        mode_bar = ttk.Frame(self)
+        mode_bar.grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 4))
+        self._mode_var = tk.StringVar(value="by_table")
+        ttk.Radiobutton(mode_bar, text="By Table", value="by_table",
+                        variable=self._mode_var).pack(side=tk.LEFT, padx=(0, 8))
+        ttk.Radiobutton(mode_bar, text="All Tables", value="all_tables",
+                        variable=self._mode_var).pack(side=tk.LEFT)
+        self._mode_var.trace_add("write", lambda *_: self._render_if_active())
 
         self._canvas = tk.Canvas(self, background="white", highlightthickness=0)
         self._vbar = ttk.Scrollbar(self, orient=tk.VERTICAL, command=self._canvas.yview)
         self._hbar = ttk.Scrollbar(self, orient=tk.HORIZONTAL, command=self._canvas.xview)
         self._canvas.configure(yscrollcommand=self._vbar.set, xscrollcommand=self._hbar.set)
 
-        self._canvas.grid(row=0, column=0, sticky="nsew")
-        self._vbar.grid(row=0, column=1, sticky="ns")
-        self._hbar.grid(row=1, column=0, sticky="ew")
-        self.rowconfigure(0, weight=1)
+        self._canvas.grid(row=1, column=0, sticky="nsew")
+        self._vbar.grid(row=1, column=1, sticky="ns")
+        self._hbar.grid(row=2, column=0, sticky="ew")
+        self.rowconfigure(1, weight=1)
         self.columnconfigure(0, weight=1)
 
     # ------------------------------------------------------------------
@@ -72,16 +107,41 @@ class RelationsTab(ttk.Frame):
         self._notebook = notebook
         notebook.bind("<<NotebookTabChanged>>", self._on_tab_changed, add="+")
 
+    def get_mode(self) -> str:
+        return self._mode_var.get()
+
+    def set_mode(self, mode: str) -> None:
+        if mode not in ("by_table", "all_tables"):
+            mode = "by_table"
+        # trace on the var triggers _render_if_active
+        self._mode_var.set(mode)
+
     def show_table(self, sys_id: str, mod_id: str, table_name: str) -> None:
         self._sys_id = sys_id
         self._mod_id = mod_id
         self._table_name = table_name
         self._render_if_active()
 
+    def show_module_graph(self, sys_id: str, mod_id: str,
+                          allowed_names: Optional[set] = None) -> None:
+        self._sys_id = sys_id
+        self._mod_id = mod_id
+        self._table_name = None
+        self._allowed_names = allowed_names
+        self._render_if_active()
+
+    def update_filter(self, allowed_names: Optional[set]) -> None:
+        """Called by the table list when its filters change. Only re-renders
+        in All Tables mode with an active module."""
+        self._allowed_names = allowed_names
+        if self._mode_var.get() == "all_tables" and self._sys_id and self._mod_id:
+            self._render_if_active()
+
     def clear(self) -> None:
         self._sys_id = None
         self._mod_id = None
         self._table_name = None
+        self._allowed_names = None
         self._canvas.delete("all")
         self._canvas.configure(scrollregion=(0, 0, 0, 0))
 
@@ -101,31 +161,37 @@ class RelationsTab(ttk.Frame):
     def _render_if_active(self) -> None:
         if not self._is_active_tab():
             self._canvas.delete("all")
+            self._canvas.configure(scrollregion=(0, 0, 0, 0))
             return
+        if self._mode_var.get() == "all_tables":
+            if not (self._sys_id and self._mod_id):
+                self._canvas.delete("all")
+                self._canvas.configure(scrollregion=(0, 0, 0, 0))
+                self._draw_placeholder("Select a module to view module relations")
+                return
+            module_rel = self._workspace.get_module_relations(
+                self._sys_id, self._mod_id, self._allowed_names
+            )
+            self._draw_module(module_rel)
+            return
+        # by_table mode
         if not (self._sys_id and self._mod_id and self._table_name):
             self._canvas.delete("all")
+            self._canvas.configure(scrollregion=(0, 0, 0, 0))
             return
         relations = self._workspace.get_table_relations(
             self._sys_id, self._mod_id, self._table_name
         )
-        self._draw(relations)
+        self._draw_single(relations)
 
     def _on_tab_changed(self, _event: tk.Event) -> None:
-        if not self._is_active_tab():
-            self._canvas.delete("all")
-            self._canvas.configure(scrollregion=(0, 0, 0, 0))
-            return
-        if self._sys_id and self._mod_id and self._table_name:
-            relations = self._workspace.get_table_relations(
-                self._sys_id, self._mod_id, self._table_name
-            )
-            self._draw(relations)
+        self._render_if_active()
 
     # ------------------------------------------------------------------
     # Drawing
     # ------------------------------------------------------------------
 
-    def _draw(self, rel: TableRelations) -> None:
+    def _draw_single(self, rel: TableRelations) -> None:
         self._canvas.delete("all")
 
         # (1) dedup: group edges by related table; (3) one box per table.
@@ -237,7 +303,10 @@ class RelationsTab(ttk.Frame):
         return rows
 
     def _node_height(self, node: dict) -> int:
-        return _BODY_START + max(0, len(node["edges"])) * _LINE_H + 8
+        h = _BODY_START + max(0, len(node["edges"])) * _LINE_H + 8
+        if node.get("subtitle"):
+            h += _LINE_H
+        return h
 
     def _layout_row(self, row: list, center_x: int, y: int) -> list:
         row_w = len(row) * _NODE_W + (len(row) - 1) * _H_GAP
@@ -310,8 +379,17 @@ class RelationsTab(ttk.Frame):
             text=kingdom_label(info.kingdom), font=("TkDefaultFont", 8),
             fill=_TEXT_COLOR,
         )
+        # external nodes (other module) show a module/table subtitle
+        subtitle = node.get("subtitle")
+        body_start = _BODY_START
+        if subtitle:
+            self._canvas.create_text(
+                x + w // 2, y + _KING_Y + 12, text=subtitle,
+                font=("TkDefaultFont", 8, "italic"), fill=_MUTED_COLOR,
+            )
+            body_start += _LINE_H
         # relation legend (FK constraint names) inside the box body
-        yy = y + _BODY_START
+        yy = y + body_start
         for e in node["edges"]:
             name = e.constraint_name or "FK"
             if len(name) > 30:
@@ -326,4 +404,113 @@ class RelationsTab(ttk.Frame):
         self._canvas.create_text(
             cx, cy, text=text, fill=_MUTED_COLOR,
             font=("TkDefaultFont", 9, "italic"),
+        )
+
+    def _draw_placeholder(self, text: str) -> None:
+        w = max(self._canvas.winfo_width(), 240)
+        h = max(self._canvas.winfo_height(), 120)
+        self._canvas.create_text(
+            w // 2, h // 2, text=text, fill=_MUTED_COLOR,
+            font=("TkDefaultFont", 10, "italic"),
+        )
+        self._canvas.configure(scrollregion=(0, 0, w, h))
+
+    # ------------------------------------------------------------------
+    # Module (All Tables) drawing
+    # ------------------------------------------------------------------
+
+    def _draw_module(self, mrel: ModuleRelations) -> None:
+        self._canvas.delete("all")
+
+        if not mrel.nodes:
+            self._draw_placeholder("No tables match the current filter")
+            return
+
+        # node dicts keyed by table name; attach outgoing FKs for the legend
+        edges_by_source: dict = {}
+        for e in mrel.edges:
+            edges_by_source.setdefault(e.source.table_name, []).append(e)
+        node_dicts: dict = {
+            info.table_name: {"table": info,
+                              "edges": edges_by_source.get(info.table_name, []),
+                              "subtitle": None}
+            for info in mrel.nodes
+        }
+
+        # dependency map among visible nodes: source depends on target
+        deps: dict = {name: set() for name in node_dicts}
+        for e in mrel.edges:
+            s, t = e.source.table_name, e.target.table_name
+            if s in deps and t in node_dicts and s != t:
+                deps[s].add(t)
+
+        # bucket nodes by kingdom in importance order
+        buckets: dict = {}
+        for name, nd in node_dicts.items():
+            buckets.setdefault(nd["table"].kingdom, []).append(name)
+        kingdom_order = [k for k in _KINGDOM_ORDER if k in buckets]
+        kingdom_order += [k for k in buckets if k not in _KINGDOM_ORDER]
+
+        # per-kingdom rows: dependency level within that kingdom subgraph
+        # (row 0 = depends on nobody in the group, row N = depends on row N-1…).
+        blocks: list = []   # [(kingdom, [ [names...], ... ])]
+        for k in kingdom_order:
+            levels = dependency_levels(buckets[k], deps)
+            by_level: dict = {}
+            for name, lvl in levels.items():
+                by_level.setdefault(lvl, []).append(name)
+            rows = [sorted(by_level[lvl], key=str.lower) for lvl in sorted(by_level)]
+            blocks.append((k, rows))
+
+        def _row_w(names) -> int:
+            return len(names) * _NODE_W + (len(names) - 1) * _H_GAP if names else 0
+
+        content_w = max([_row_w(r) for _k, rows in blocks for r in rows] + [_NODE_W])
+        total_w = max(content_w + 2 * _MARGIN, self._canvas.winfo_width())
+        center_x = total_w // 2
+
+        # layout top-to-bottom: kingdom label, then its dependency rows
+        layouts: dict = {}
+        y = _MARGIN
+        for k, rows in blocks:
+            self._canvas.create_text(
+                _MARGIN, y, anchor="nw", text=kingdom_label(k),
+                font=("TkDefaultFont", 9, "bold"), fill=_MUTED_COLOR,
+            )
+            y += 18
+            for row in rows:
+                x = center_x - _row_w(row) // 2
+                row_h = max(self._node_height(node_dicts[n]) for n in row)
+                for n in row:
+                    h = self._node_height(node_dicts[n])
+                    layouts[n] = {"node": node_dicts[n], "x": x, "y": y,
+                                  "w": _NODE_W, "h": h, "cx": x + _NODE_W // 2}
+                    x += _NODE_W + _H_GAP
+                y += row_h + _V_GAP
+            y += 16   # extra gap between kingdom blocks
+
+        # edges under nodes (arrow points at the dependency/target)
+        for e in mrel.edges:
+            s = layouts.get(e.source.table_name)
+            t = layouts.get(e.target.table_name)
+            if s and t and s is not t:
+                self._draw_module_edge(s, t)
+
+        for L in layouts.values():
+            self._draw_node(L, accent=True)
+
+        total_h = y + _MARGIN
+        self._canvas.configure(scrollregion=(0, 0, total_w, total_h))
+
+    def _draw_module_edge(self, s: dict, t: dict) -> None:
+        # arrow points at the target; connect facing borders vertically.
+        if t["y"] + t["h"] <= s["y"]:            # target above source
+            x1, y1 = s["cx"], s["y"]
+            x2, y2 = t["cx"], t["y"] + t["h"]
+        else:                                     # target below (or same row)
+            x1, y1 = s["cx"], s["y"] + s["h"]
+            x2, y2 = t["cx"], t["y"]
+        self._canvas.create_line(
+            x1, y1, x2, y2,
+            fill=_EDGE_COLOR, width=1, arrow=tk.LAST, arrowshape=(9, 11, 4),
         )

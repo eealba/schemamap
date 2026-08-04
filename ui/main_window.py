@@ -35,6 +35,9 @@ class MainWindow:
         self._detail = DetailPanel(self._paned, workspace)
         self._paned.add(self._detail, weight=3)
 
+        # Left-side filter changes re-render the Relations "All Tables" graph.
+        self._nav.set_filter_listener(self._detail.on_filter_change)
+
         # Status bar
         self._status_frame = ttk.Frame(root)
         self._status_frame.pack(fill=tk.X, side=tk.BOTTOM)
@@ -133,6 +136,9 @@ class MainWindow:
 
     def _restore_ui_state(self) -> None:
         state = self._config.ui_state
+        # Set relations mode first so module restore renders in the right mode.
+        if state.get("relations_mode"):
+            self._detail.set_relations_mode(state["relations_mode"])
         if "selected_module" in state:
             mods = self._nav._module_options  # type: ignore[attr-defined]
             for label, _, _ in mods:
@@ -156,6 +162,8 @@ class MainWindow:
                 pass
 
     def get_ui_state(self) -> Dict[str, Any]:
+        state: Dict[str, Any] = {}
         if hasattr(self._nav, "get_ui_state"):
-            return self._nav.get_ui_state()
-        return {}
+            state = self._nav.get_ui_state()
+        state["relations_mode"] = self._detail.get_relations_mode()
+        return state

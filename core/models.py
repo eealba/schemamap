@@ -22,6 +22,8 @@ class TableInfo:
     table_name: str
     description: str
     kingdom: Optional[int] = None
+    system_id: Optional[str] = None
+    module_id: Optional[str] = None
 
 
 @dataclass
@@ -138,6 +140,24 @@ class TableRelations:
     dependents: List[RelationEdge]
     kingdom: Optional[int] = None
     description: str = ""
+
+
+@dataclass
+class ModuleEdge:
+    source: TableInfo
+    target: TableInfo
+    constraint_name: str
+    local_columns: List[str]
+    target_columns: List[str]
+    direction: str   # "internal" | "outgoing" | "incoming"
+
+
+@dataclass
+class ModuleRelations:
+    system_id: str
+    module_id: str
+    nodes: List[TableInfo]
+    edges: List[ModuleEdge]
 
 
 @dataclass
