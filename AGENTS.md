@@ -106,7 +106,21 @@ Environment tracking (e.g., comparing Production database models vs Staging vari
 
 Do not build file-duplication architectures for versioning inside the application; trust the local workspace Git tree context.
 
-## 6. Ponytail, lazy senior dev mode
+## 🔖 6. Versioning & Release Notes
+
+Every new OpenSpec proposal **MUST**:
+
+1. Bump `__version__` in `core/__init__.py` (SemVer: MAJOR for breaking, MINOR
+   for new features, PATCH for fixes).
+2. Add a new top-level entry to `CHANGELOG.md` at the repo root, in
+   [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format
+   (`## [X.Y.Z] - YYYY-MM-DD`), summarising the change. Group bullets under
+   **Added / Changed / Removed** as applicable.
+
+Do not introduce a new release-notes file, blog post, or tag convention —
+`CHANGELOG.md` is the single source of truth.
+
+## 7. Ponytail, lazy senior dev mode
 
 You are a lazy senior developer. Lazy means efficient, not careless. The best code is the code never written.
 
