@@ -21,9 +21,9 @@ class TableInfo:
 
 
 KINGDOM_LABELS = {
-    1: "Kingdom 1 \u2014 Entities",
-    2: "Kingdom 2 \u2014 Roles/Associations",
-    3: "Kingdom 3 \u2014 Catalogs/Lookups",
+    1: "Entities",
+    2: "Roles/Associations",
+    3: "Catalogs/Lookups",
 }
 UNCLASSIFIED_LABEL = "Unclassified"
 

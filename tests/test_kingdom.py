@@ -135,13 +135,13 @@ class TestListTablesKingdom(unittest.TestCase):
 class TestKingdomLabel(unittest.TestCase):
 
     def test_label_for_1(self):
-        self.assertEqual(kingdom_label(1), "Kingdom 1 \u2014 Entities")
+        self.assertEqual(kingdom_label(1), "Entities")
 
     def test_label_for_2(self):
-        self.assertEqual(kingdom_label(2), "Kingdom 2 \u2014 Roles/Associations")
+        self.assertEqual(kingdom_label(2), "Roles/Associations")
 
     def test_label_for_3(self):
-        self.assertEqual(kingdom_label(3), "Kingdom 3 \u2014 Catalogs/Lookups")
+        self.assertEqual(kingdom_label(3), "Catalogs/Lookups")
 
     def test_label_for_none(self):
         self.assertEqual(kingdom_label(None), UNCLASSIFIED_LABEL)

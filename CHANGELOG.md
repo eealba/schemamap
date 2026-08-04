@@ -18,16 +18,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - module combobox with composite `system — module` labels (auto-selects on
     single-system + single-module workspaces);
   - sortable `ttk.Treeview(show="headings")` grid with columns
-    **Name / Kingdom / Description**;
-  - four descriptive Kingdom filter checkboxes (combined with OR; all
-    unchecked = show all);
+    **Name / Kingdom / Description** (Kingdom shows the descriptive label);
+  - four descriptive Kingdom filter checkboxes (`Entities`, `Roles/Associations`,
+    `Catalogs/Lookups`, `Unclassified`; combined with OR; all unchecked = show all);
   - live name-prefix filter entry (case-insensitive, re-applies on every
     keystroke);
   - toolbar actions (+ System, + Module, + Table, Move, Delete) ported from
     the old `nav_tree.py`;
   - "Classify →" right-click submenu for fast inline classification.
 - **Kingdom editor** in `ui.general_tab.GeneralTab` (combobox with
-  `Unclassified` + the three descriptive labels); saving writes through the
+  `Unclassified` + the three descriptive labels — `Entities`,
+  `Roles/Associations`, `Catalogs/Lookups`); saving writes through the
   standard `put_table()` path.
 - **Migration**: every table in
   `schemamap-insurance-pension-core/schema/insurance_pension_core/mod_entidades`
