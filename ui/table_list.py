@@ -12,10 +12,7 @@ _PADDING = 2
 
 _ID_RE = re.compile(r"[^a-z0-9_-]")
 
-_KINGDOM_BUCKETS: List[Tuple[str, Optional[int]]] = [
-    ("Kingdom 1 \u2014 Entities", 1),
-    ("Kingdom 2 \u2014 Roles/Associations", 2),
-    ("Kingdom 3 \u2014 Catalogs/Lookups", 3),
+_KINGDOM_BUCKETS: List[Tuple[str, Optional[int]]] = [(label, k) for k, label in KINGDOM_LABELS.items()] + [
     (UNCLASSIFIED_LABEL, None),
 ]
 
