@@ -1,10 +1,11 @@
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 
 from core.workspace import Workspace, WorkspaceError, ReadResult
 from core.models import (
     SystemInfo, ModuleInfo, TableInfo, TableData, ColumnDef,
     ForeignKey, IndexDef, Query, QuerySet,
     RelationEdge, TableRelations, ModuleEdge, ModuleRelations,
+    LookupValue, LookupValueSet,
 )
 
 __all__ = [
@@ -12,4 +13,5 @@ __all__ = [
     "SystemInfo", "ModuleInfo", "TableInfo", "TableData", "ColumnDef",
     "ForeignKey", "IndexDef", "Query", "QuerySet",
     "RelationEdge", "TableRelations", "ModuleEdge", "ModuleRelations",
+    "LookupValue", "LookupValueSet",
 ]

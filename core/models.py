@@ -2,7 +2,7 @@
 Domain model dataclasses.  The UI imports these; it never touches raw dicts.
 """
 from dataclasses import dataclass, field
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 
 @dataclass
@@ -267,3 +267,96 @@ class QuerySet:
             "module_id": self.module_id,
             "queries": [q.to_dict() for q in self.queries],
         }
+
+
+@dataclass
+class LookupValue:
+    """One row of a catalog / lookup table.
+
+    `code` is the natural primary key (matches `cod_<table>` in the
+    schema). `descriptions` maps language code -> human label, e.g.
+    `{"es": "España", "en": "Spain"}`. Unknown language codes are
+    preserved on round-trip.
+    """
+    code: str
+    descriptions: Dict[str, str] = field(default_factory=dict)
+
+    @staticmethod
+    def from_dict(d: dict) -> "LookupValue":
+        if not isinstance(d, dict):
+            raise ValueError("LookupValue row must be an object")
+        code = d.get("code", "")
+        if not isinstance(code, str) or not code:
+            raise ValueError("LookupValue row missing non-empty 'code'")
+        descs: Dict[str, str] = {}
+        for k, v in d.items():
+            if k == "code":
+                continue
+            if not k.startswith("descripcion_"):
+                raise ValueError(
+                    "Unexpected field '{}' in LookupValue row; only 'code' and 'descripcion_<lang>' allowed".format(k)
+                )
+            if not isinstance(v, str):
+                raise ValueError("LookupValue row field '{}' must be a string".format(k))
+            descs[k[len("descripcion_"):]] = v
+        return LookupValue(code=code, descriptions=descs)
+
+    def to_dict(self) -> dict:
+        out: Dict[str, str] = {"code": self.code}
+        for lang, text in self.descriptions.items():
+            out["descripcion_{}".format(lang)] = text
+        return out
+
+
+@dataclass
+class LookupValueSet:
+    """All values for one catalog / lookup table.
+
+    Order is preserved (the grid renders in given order, sorted by
+    code at render time). Codes are unique; uniqueness is enforced
+    at save time, not in this dataclass.
+    """
+    system_id: str
+    module_id: str
+    table_name: str
+    values: List[LookupValue] = field(default_factory=list)
+
+    @staticmethod
+    def from_dict(d: dict) -> "LookupValueSet":
+        if not isinstance(d, dict):
+            raise ValueError("LookupValueSet must be an object")
+        return LookupValueSet(
+            system_id=d.get("system_id", ""),
+            module_id=d.get("module_id", ""),
+            table_name=d.get("table_name", ""),
+            values=[LookupValue.from_dict(r) for r in d.get("values", [])],
+        )
+
+    def to_dict(self) -> dict:
+        return {
+            "system_id": self.system_id,
+            "module_id": self.module_id,
+            "table_name": self.table_name,
+            "values": [v.to_dict() for v in self.values],
+        }
+
+    def codes(self) -> List[str]:
+        return [v.code for v in self.values]
+
+    def by_code(self, code: str) -> Optional[LookupValue]:
+        for v in self.values:
+            if v.code == code:
+                return v
+        return None
+
+    def add(self, value: LookupValue) -> None:
+        if self.by_code(value.code) is not None:
+            raise ValueError("Duplicate code: {}".format(value.code))
+        self.values.append(value)
+
+    def remove(self, code: str) -> bool:
+        for i, v in enumerate(self.values):
+            if v.code == code:
+                del self.values[i]
+                return True
+        return False

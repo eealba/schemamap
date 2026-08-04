@@ -8,6 +8,7 @@ _SCHEMA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__fil
 _TABLE_SCHEMA: Optional[dict] = None
 _QUERIES_SCHEMA: Optional[dict] = None
 _SYSTEMS_SCHEMA: Optional[dict] = None
+_VALUES_SCHEMA: Optional[dict] = None
 
 
 def _load_schema(name: str) -> dict:
@@ -37,6 +38,13 @@ def _get_systems_schema() -> dict:
     return _SYSTEMS_SCHEMA
 
 
+def _get_values_schema() -> dict:
+    global _VALUES_SCHEMA
+    if _VALUES_SCHEMA is None:
+        _VALUES_SCHEMA = _load_schema("values.json")
+    return _VALUES_SCHEMA
+
+
 def _validate(value: Any, schema: dict, path: str = "") -> List[str]:
     errors: List[str] = []
 
@@ -57,15 +65,25 @@ def _validate(value: Any, schema: dict, path: str = "") -> List[str]:
             if field not in value:
                 errors.append("{}missing required field: '{}'".format(path, field))
         props = schema.get("properties", {})
+        pattern_props = schema.get("patternProperties", {})
         for key, prop_schema in props.items():
             if key in value:
                 sub_path = "{}.{}".format(path, key) if path else key
                 errors.extend(_validate(value[key], prop_schema, sub_path))
+        if pattern_props:
+            for key in value:
+                for pat, prop_schema in pattern_props.items():
+                    if re.match(pat, key):
+                        sub_path = "{}.{}".format(path, key) if path else key
+                        errors.extend(_validate(value[key], prop_schema, sub_path))
         if schema.get("additionalProperties") is False:
             allowed = set(props.keys())
             for key in value:
-                if key not in allowed:
-                    errors.append("{}unexpected field: '{}'".format(path, key))
+                if key in allowed:
+                    continue
+                if pattern_props and any(re.match(pat, key) for pat in pattern_props):
+                    continue
+                errors.append("{}unexpected field: '{}'".format(path, key))
 
     if isinstance(value, list):
         items_schema = schema.get("items")
@@ -78,6 +96,9 @@ def _validate(value: Any, schema: dict, path: str = "") -> List[str]:
         pattern = schema.get("pattern")
         if pattern and not re.match(pattern, value):
             errors.append("{} must match pattern {}, got '{}'".format(path, pattern, value))
+        min_length = schema.get("minLength")
+        if min_length is not None and len(value) < min_length:
+            errors.append("{} must be at least {} chars, got {}".format(path, min_length, len(value)))
         enum = schema.get("enum")
         if enum and value not in enum:
             errors.append("{} must be one of {}, got '{}'".format(path, sorted(enum), value))
@@ -130,3 +151,7 @@ def validate_queries(data: dict) -> List[str]:
 
 def validate_systems(data: dict) -> List[str]:
     return _validate(data, _get_systems_schema())
+
+
+def validate_values(data: dict) -> List[str]:
+    return _validate(data, _get_values_schema())

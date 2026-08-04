@@ -1,0 +1,315 @@
+"""One-shot seeder: emit `cat_pais.values.json` from ISO 3166-1 alpha-2.
+
+Usage:
+    python scripts/seed_iso3166.py <data_workspace>
+
+Default data workspace: ~/git/schemamap-insurance-pension-core
+System: insurance_pension_core
+Module: mod_entidades
+Table: cat_pais
+
+This script never creates the table metadata file. If `cat_pais.json`
+is missing it halts so the operator can confirm the table exists first.
+The script is intentionally hard-coded: ISO 3166-1 alpha-2 has 249
+entries, the data is in the public domain, and shipping it inline
+keeps the runtime free of an ISO data dependency.
+"""
+import json
+import os
+import sys
+
+# ISO 3166-1 alpha-2: (code, English, Spanish, Portuguese)
+ISO_3166_ALPHA2 = [
+    ("AD", "Andorra", "Andorra", "Andorra"),
+    ("AE", "United Arab Emirates", "Emiratos Árabes Unidos", "Emirados Árabes Unidos"),
+    ("AF", "Afghanistan", "Afganistán", "Afeganistão"),
+    ("AG", "Antigua and Barbuda", "Antigua y Barbuda", "Antígua e Barbuda"),
+    ("AI", "Anguilla", "Anguila", "Anguila"),
+    ("AL", "Albania", "Albania", "Albânia"),
+    ("AM", "Armenia", "Armenia", "Armênia"),
+    ("AO", "Angola", "Angola", "Angola"),
+    ("AQ", "Antarctica", "Antártida", "Antártica"),
+    ("AR", "Argentina", "Argentina", "Argentina"),
+    ("AS", "American Samoa", "Samoa Americana", "Samoa Americana"),
+    ("AT", "Austria", "Austria", "Áustria"),
+    ("AU", "Australia", "Australia", "Austrália"),
+    ("AW", "Aruba", "Aruba", "Aruba"),
+    ("AX", "Åland Islands", "Islas Åland", "Ilhas Åland"),
+    ("AZ", "Azerbaijan", "Azerbaiyán", "Azerbaijão"),
+    ("BA", "Bosnia and Herzegovina", "Bosnia y Herzegovina", "Bósnia e Herzegovina"),
+    ("BB", "Barbados", "Barbados", "Barbados"),
+    ("BD", "Bangladesh", "Bangladés", "Bangladexe"),
+    ("BE", "Belgium", "Bélgica", "Bélgica"),
+    ("BF", "Burkina Faso", "Burkina Faso", "Burquina Fasso"),
+    ("BG", "Bulgaria", "Bulgaria", "Bulgária"),
+    ("BH", "Bahrain", "Baréin", "Barém"),
+    ("BI", "Burundi", "Burundi", "Burundi"),
+    ("BJ", "Benin", "Benín", "Benim"),
+    ("BL", "Saint Barthélemy", "San Bartolomé", "São Bartolomeu"),
+    ("BM", "Bermuda", "Bermudas", "Bermudas"),
+    ("BN", "Brunei Darussalam", "Brunéi", "Brunei"),
+    ("BO", "Bolivia (Plurinational State of)", "Bolivia (Estado Plurinacional de)", "Bolívia (Estado Plurinacional da)"),
+    ("BQ", "Bonaire, Sint Eustatius and Saba", "Bonaire, Sint Eustatius y Saba", "Bonaire, Saba e Santo Eustáquio"),
+    ("BR", "Brazil", "Brasil", "Brasil"),
+    ("BS", "Bahamas", "Bahamas", "Bahamas"),
+    ("BT", "Bhutan", "Bután", "Butão"),
+    ("BV", "Bouvet Island", "Isla Bouvet", "Ilha Bouvet"),
+    ("BW", "Botswana", "Botsuana", "Botsuana"),
+    ("BY", "Belarus", "Bielorrusia", "Bielorrússia"),
+    ("BZ", "Belize", "Belice", "Belize"),
+    ("CA", "Canada", "Canadá", "Canadá"),
+    ("CC", "Cocos (Keeling) Islands", "Islas Cocos (Keeling)", "Ilhas Cocos (Keeling)"),
+    ("CD", "Congo, Democratic Republic of the", "Congo, República Democrática del", "Congo, República Democrática do"),
+    ("CF", "Central African Republic", "República Centroafricana", "República Centro-Africana"),
+    ("CG", "Congo", "Congo", "Congo"),
+    ("CH", "Switzerland", "Suiza", "Suíça"),
+    ("CI", "Côte d'Ivoire", "Côte d'Ivoire", "Costa do Marfim"),
+    ("CK", "Cook Islands", "Islas Cook", "Ilhas Cook"),
+    ("CL", "Chile", "Chile", "Chile"),
+    ("CM", "Cameroon", "Camerún", "Camarões"),
+    ("CN", "China", "China", "China"),
+    ("CO", "Colombia", "Colombia", "Colômbia"),
+    ("CR", "Costa Rica", "Costa Rica", "Costa Rica"),
+    ("CU", "Cuba", "Cuba", "Cuba"),
+    ("CV", "Cabo Verde", "Cabo Verde", "Cabo Verde"),
+    ("CW", "Curaçao", "Curazao", "Curaçau"),
+    ("CX", "Christmas Island", "Isla de Navidad", "Ilha do Natal"),
+    ("CY", "Cyprus", "Chipre", "Chipre"),
+    ("CZ", "Czechia", "Chequia", "Chéquia"),
+    ("DE", "Germany", "Alemania", "Alemanha"),
+    ("DJ", "Djibouti", "Yibuti", "Jibuti"),
+    ("DK", "Denmark", "Dinamarca", "Dinamarca"),
+    ("DM", "Dominica", "Dominica", "Dominica"),
+    ("DO", "Dominican Republic", "República Dominicana", "República Dominicana"),
+    ("DZ", "Algeria", "Argelia", "Argélia"),
+    ("EC", "Ecuador", "Ecuador", "Equador"),
+    ("EE", "Estonia", "Estonia", "Estônia"),
+    ("EG", "Egypt", "Egipto", "Egito"),
+    ("EH", "Western Sahara", "Sáhara Occidental", "Saara Ocidental"),
+    ("ER", "Eritrea", "Eritrea", "Eritreia"),
+    ("ES", "Spain", "España", "Espanha"),
+    ("ET", "Ethiopia", "Etiopía", "Etiópia"),
+    ("FI", "Finland", "Finlandia", "Finlândia"),
+    ("FJ", "Fiji", "Fiyi", "Fiji"),
+    ("FK", "Falkland Islands (Malvinas)", "Islas Malvinas (Falkland)", "Ilhas Malvinas (Falkland)"),
+    ("FM", "Micronesia (Federated States of)", "Micronesia (Estados Federados de)", "Micronésia (Estados Federados da)"),
+    ("FO", "Faroe Islands", "Islas Feroe", "Ilhas Feroé"),
+    ("FR", "France", "Francia", "França"),
+    ("GA", "Gabon", "Gabón", "Gabão"),
+    ("GB", "United Kingdom of Great Britain and Northern Ireland", "Reino Unido de Gran Bretaña e Irlanda del Norte", "Reino Unido da Grã-Bretanha e Irlanda do Norte"),
+    ("GD", "Grenada", "Granada", "Granada"),
+    ("GE", "Georgia", "Georgia", "Geórgia"),
+    ("GF", "French Guiana", "Guayana Francesa", "Guiana Francesa"),
+    ("GG", "Guernsey", "Guernsey", "Guernsey"),
+    ("GH", "Ghana", "Ghana", "Gana"),
+    ("GI", "Gibraltar", "Gibraltar", "Gibraltar"),
+    ("GL", "Greenland", "Groenlandia", "Gronelândia"),
+    ("GM", "Gambia", "Gambia", "Gâmbia"),
+    ("GN", "Guinea", "Guinea", "Guiné"),
+    ("GP", "Guadeloupe", "Guadalupe", "Guadalupe"),
+    ("GQ", "Equatorial Guinea", "Guinea Ecuatorial", "Guiné Equatorial"),
+    ("GR", "Greece", "Grecia", "Grécia"),
+    ("GS", "South Georgia and the South Sandwich Islands", "Georgia del Sur y las Islas Sandwich del Sur", "Geórgia do Sul e Ilhas Sandwich do Sul"),
+    ("GT", "Guatemala", "Guatemala", "Guatemala"),
+    ("GU", "Guam", "Guam", "Guam"),
+    ("GW", "Guinea-Bissau", "Guinea-Bisáu", "Guiné-Bissau"),
+    ("GY", "Guyana", "Guyana", "Guiana"),
+    ("HK", "Hong Kong", "Hong Kong", "Hong Kong"),
+    ("HM", "Heard Island and McDonald Islands", "Islas Heard y McDonald", "Ilha Heard e Ilhas McDonald"),
+    ("HN", "Honduras", "Honduras", "Honduras"),
+    ("HR", "Croatia", "Croacia", "Croácia"),
+    ("HT", "Haiti", "Haití", "Haiti"),
+    ("HU", "Hungary", "Hungría", "Hungria"),
+    ("ID", "Indonesia", "Indonesia", "Indonésia"),
+    ("IE", "Ireland", "Irlanda", "Irlanda"),
+    ("IL", "Israel", "Israel", "Israel"),
+    ("IM", "Isle of Man", "Isla de Man", "Ilha de Man"),
+    ("IN", "India", "India", "Índia"),
+    ("IO", "British Indian Ocean Territory", "Territorio Británico del Océano Índico", "Território Britânico do Oceano Índico"),
+    ("IQ", "Iraq", "Iraq", "Iraque"),
+    ("IR", "Iran (Islamic Republic of)", "Irán (República Islámica de)", "Irã (República Islâmica do)"),
+    ("IS", "Iceland", "Islandia", "Islândia"),
+    ("IT", "Italy", "Italia", "Itália"),
+    ("JE", "Jersey", "Jersey", "Jersey"),
+    ("JM", "Jamaica", "Jamaica", "Jamaica"),
+    ("JO", "Jordan", "Jordania", "Jordânia"),
+    ("JP", "Japan", "Japón", "Japão"),
+    ("KE", "Kenya", "Kenia", "Quênia"),
+    ("KG", "Kyrgyzstan", "Kirguistán", "Quirguistão"),
+    ("KH", "Cambodia", "Camboya", "Camboja"),
+    ("KI", "Kiribati", "Kiribati", "Quiribati"),
+    ("KM", "Comoros", "Comoras", "Comores"),
+    ("KN", "Saint Kitts and Nevis", "Saint Kitts y Nevis", "São Cristóvão e Neves"),
+    ("KP", "Korea (Democratic People's Republic of)", "Corea (República Popular Democrática de)", "Coreia (República Popular Democrática da)"),
+    ("KR", "Korea, Republic of", "Corea, República de", "Coreia, República da"),
+    ("KW", "Kuwait", "Kuwait", "Kuwait"),
+    ("KY", "Cayman Islands", "Islas Caimán", "Ilhas Caimão"),
+    ("KZ", "Kazakhstan", "Kazajistán", "Cazaquistão"),
+    ("LA", "Lao People's Democratic Republic", "República Democrática Popular Lao", "Laos, República Democrática Popular do"),
+    ("LB", "Lebanon", "Líbano", "Líbano"),
+    ("LC", "Saint Lucia", "Santa Lucía", "Santa Lúcia"),
+    ("LI", "Liechtenstein", "Liechtenstein", "Listenstaine"),
+    ("LK", "Sri Lanka", "Sri Lanka", "Sri Lanka"),
+    ("LR", "Liberia", "Liberia", "Libéria"),
+    ("LS", "Lesotho", "Lesoto", "Lesoto"),
+    ("LT", "Lithuania", "Lituania", "Lituânia"),
+    ("LU", "Luxembourg", "Luxemburgo", "Luxemburgo"),
+    ("LV", "Latvia", "Letonia", "Letônia"),
+    ("LY", "Libya", "Libia", "Líbia"),
+    ("MA", "Morocco", "Marruecos", "Marrocos"),
+    ("MC", "Monaco", "Mónaco", "Mônaco"),
+    ("MD", "Moldova, Republic of", "Moldavia, República de", "Moldávia, República da"),
+    ("ME", "Montenegro", "Montenegro", "Montenegro"),
+    ("MF", "Saint Martin (French part)", "San Martín (parte francesa)", "São Martinho (parte francesa)"),
+    ("MG", "Madagascar", "Madagascar", "Madagáscar"),
+    ("MH", "Marshall Islands", "Islas Marshall", "Ilhas Marshall"),
+    ("MK", "North Macedonia", "Macedonia del Norte", "Macedônia do Norte"),
+    ("ML", "Mali", "Malí", "Mali"),
+    ("MM", "Myanmar", "Myanmar", "Mianmar"),
+    ("MN", "Mongolia", "Mongolia", "Mongólia"),
+    ("MO", "Macao", "Macao", "Macau"),
+    ("MP", "Northern Mariana Islands", "Islas Marianas del Norte", "Ilhas Marianas do Norte"),
+    ("MQ", "Martinique", "Martinica", "Martinica"),
+    ("MR", "Mauritania", "Mauritania", "Mauritânia"),
+    ("MS", "Montserrat", "Montserrat", "Monserrate"),
+    ("MT", "Malta", "Malta", "Malta"),
+    ("MU", "Mauritius", "Mauricio", "Maurício"),
+    ("MV", "Maldives", "Maldivas", "Maldivas"),
+    ("MW", "Malawi", "Malaui", "Maláui"),
+    ("MX", "Mexico", "México", "México"),
+    ("MY", "Malaysia", "Malasia", "Malásia"),
+    ("MZ", "Mozambique", "Mozambique", "Moçambique"),
+    ("NA", "Namibia", "Namibia", "Namíbia"),
+    ("NC", "New Caledonia", "Nueva Caledonia", "Nova Caledônia"),
+    ("NE", "Niger", "Níger", "Níger"),
+    ("NF", "Norfolk Island", "Isla Norfolk", "Ilha Norfolk"),
+    ("NG", "Nigeria", "Nigeria", "Nigéria"),
+    ("NI", "Nicaragua", "Nicaragua", "Nicarágua"),
+    ("NL", "Netherlands", "Países Bajos", "Países Baixos"),
+    ("NO", "Norway", "Noruega", "Noruega"),
+    ("NP", "Nepal", "Nepal", "Nepal"),
+    ("NR", "Nauru", "Nauru", "Nauru"),
+    ("NU", "Niue", "Niue", "Niue"),
+    ("NZ", "New Zealand", "Nueva Zelanda", "Nova Zelândia"),
+    ("OM", "Oman", "Omán", "Omã"),
+    ("PA", "Panama", "Panamá", "Panamá"),
+    ("PE", "Peru", "Perú", "Peru"),
+    ("PF", "French Polynesia", "Polinesia Francesa", "Polinésia Francesa"),
+    ("PG", "Papua New Guinea", "Papúa Nueva Guinea", "Papua-Nova Guiné"),
+    ("PH", "Philippines", "Filipinas", "Filipinas"),
+    ("PK", "Pakistan", "Pakistán", "Paquistão"),
+    ("PL", "Poland", "Polonia", "Polônia"),
+    ("PM", "Saint Pierre and Miquelon", "San Pedro y Miquelón", "São Pedro e Miquelão"),
+    ("PN", "Pitcairn", "Pitcairn", "Pitcairn"),
+    ("PR", "Puerto Rico", "Puerto Rico", "Porto Rico"),
+    ("PS", "Palestine, State of", "Palestina, Estado de", "Palestina, Estado da"),
+    ("PT", "Portugal", "Portugal", "Portugal"),
+    ("PW", "Palau", "Palaos", "Palau"),
+    ("PY", "Paraguay", "Paraguay", "Paraguai"),
+    ("QA", "Qatar", "Catar", "Catar"),
+    ("RE", "Réunion", "Reunión", "Reunião"),
+    ("RO", "Romania", "Rumania", "Romênia"),
+    ("RS", "Serbia", "Serbia", "Sérvia"),
+    ("RU", "Russian Federation", "Federación de Rusia", "Federação Russa"),
+    ("RW", "Rwanda", "Ruanda", "Ruanda"),
+    ("SA", "Saudi Arabia", "Arabia Saudita", "Arábia Saudita"),
+    ("SB", "Solomon Islands", "Islas Salomón", "Ilhas Salomão"),
+    ("SC", "Seychelles", "Seychelles", "Seicheles"),
+    ("SD", "Sudan", "Sudán", "Sudão"),
+    ("SE", "Sweden", "Suecia", "Suécia"),
+    ("SG", "Singapore", "Singapur", "Singapura"),
+    ("SH", "Saint Helena, Ascension and Tristan da Cunha", "Santa Elena, Ascensión y Tristán de Acuña", "Santa Helena, Ascensão e Tristão da Cunha"),
+    ("SI", "Slovenia", "Eslovenia", "Eslovênia"),
+    ("SJ", "Svalbard and Jan Mayen", "Svalbard y Jan Mayen", "Svalbard e Jan Mayen"),
+    ("SK", "Slovakia", "Eslovaquia", "Eslováquia"),
+    ("SL", "Sierra Leone", "Sierra Leona", "Serra Leoa"),
+    ("SM", "San Marino", "San Marino", "San Marino"),
+    ("SN", "Senegal", "Senegal", "Senegal"),
+    ("SO", "Somalia", "Somalia", "Somália"),
+    ("SR", "Suriname", "Surinam", "Suriname"),
+    ("SS", "South Sudan", "Sudán del Sur", "Sudão do Sul"),
+    ("ST", "Sao Tome and Principe", "Santo Tomé y Príncipe", "São Tomé e Príncipe"),
+    ("SV", "El Salvador", "El Salvador", "El Salvador"),
+    ("SX", "Sint Maarten (Dutch part)", "Sint Maarten (parte neerlandesa)", "São Martinho (parte neerlandesa)"),
+    ("SY", "Syrian Arab Republic", "República Árabe Siria", "Síria, República Árabe da"),
+    ("SZ", "Eswatini", "Eswatini", "Essuatíni"),
+    ("TC", "Turks and Caicos Islands", "Islas Turcas y Caicos", "Ilhas Turcas e Caicos"),
+    ("TD", "Chad", "Chad", "Chade"),
+    ("TF", "French Southern Territories", "Territorios Australes Franceses", "Territórios Franceses do Sul"),
+    ("TG", "Togo", "Togo", "Togo"),
+    ("TH", "Thailand", "Tailandia", "Tailândia"),
+    ("TJ", "Tajikistan", "Tayikistán", "Tajiquistão"),
+    ("TK", "Tokelau", "Tokelau", "Toquelau"),
+    ("TL", "Timor-Leste", "Timor-Leste", "Timor-Leste"),
+    ("TM", "Turkmenistan", "Turkmenistán", "Turcomenistão"),
+    ("TN", "Tunisia", "Túnez", "Tunísia"),
+    ("TO", "Tonga", "Tonga", "Tonga"),
+    ("TR", "Türkiye", "Türkiye", "Turquia"),
+    ("TT", "Trinidad and Tobago", "Trinidad y Tobago", "Trindade e Tobago"),
+    ("TV", "Tuvalu", "Tuvalu", "Tuvalu"),
+    ("TW", "Taiwan", "Taiwán", "Taiwan"),
+    ("TZ", "Tanzania, United Republic of", "Tanzanía, República Unida de", "Tanzânia, República Unida da"),
+    ("UA", "Ukraine", "Ucrania", "Ucrânia"),
+    ("UG", "Uganda", "Uganda", "Uganda"),
+    ("UM", "United States Minor Outlying Islands", "Islas Ultramarinas Menores de los Estados Unidos", "Ilhas Menores Afastadas dos Estados Unidos"),
+    ("US", "United States of America", "Estados Unidos de América", "Estados Unidos da América"),
+    ("UY", "Uruguay", "Uruguay", "Uruguai"),
+    ("UZ", "Uzbekistan", "Uzbekistán", "Uzbequistão"),
+    ("VA", "Holy See", "Santa Sede", "Santa Sé"),
+    ("VC", "Saint Vincent and the Grenadines", "San Vicente y las Granadinas", "São Vicente e Granadinas"),
+    ("VE", "Venezuela (Bolivarian Republic of)", "Venezuela (República Bolivariana de)", "Venezuela (República Bolivariana da)"),
+    ("VG", "Virgin Islands (British)", "Islas Vírgenes (Británicas)", "Ilhas Virgens (Britânicas)"),
+    ("VI", "Virgin Islands (U.S.)", "Islas Vírgenes (EE. UU.)", "Ilhas Virgens (EUA)"),
+    ("VN", "Viet Nam", "Viet Nam", "Vietnã"),
+    ("VU", "Vanuatu", "Vanuatu", "Vanuatu"),
+    ("WF", "Wallis and Futuna", "Wallis y Futuna", "Wallis e Futuna"),
+    ("WS", "Samoa", "Samoa", "Samoa"),
+    ("YE", "Yemen", "Yemen", "Iêmen"),
+    ("YT", "Mayotte", "Mayotte", "Maiote"),
+    ("ZA", "South Africa", "Sudáfrica", "África do Sul"),
+    ("ZM", "Zambia", "Zambia", "Zâmbia"),
+    ("ZW", "Zimbabwe", "Zimbabue", "Zimbábue"),
+]
+
+DEFAULT_WORKSPACE = os.path.expanduser("~/git/schemamap-insurance-pension-core")
+SYSTEM_ID = "insurance_pension_core"
+MODULE_ID = "mod_entidades"
+TABLE_NAME = "cat_pais"
+
+
+def seed(workspace: str, force: bool = False) -> str:
+    if not os.path.isdir(workspace):
+        raise SystemExit("Workspace not found: {}".format(workspace))
+    table_path = os.path.join(workspace, "schema", SYSTEM_ID, MODULE_ID, "{}.json".format(TABLE_NAME))
+    if not os.path.exists(table_path):
+        raise SystemExit(
+            "Table file not found: {}\nCreate the table metadata first; the seed never writes the table JSON.".format(table_path)
+        )
+    out_path = os.path.join(workspace, "schema", SYSTEM_ID, MODULE_ID, "{}.values.json".format(TABLE_NAME))
+    if os.path.exists(out_path) and not force:
+        raise SystemExit("Values file already exists at {}; pass --force to overwrite".format(out_path))
+    payload = {
+        "system_id": SYSTEM_ID,
+        "module_id": MODULE_ID,
+        "table_name": TABLE_NAME,
+        "values": [
+            {"code": code, "descripcion_en": en, "descripcion_es": es, "descripcion_pt": pt}
+            for code, en, es, pt in ISO_3166_ALPHA2
+        ],
+    }
+    with open(out_path, "w", encoding="utf-8") as f:
+        json.dump(payload, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+    return out_path
+
+
+def main(argv):
+    force = "--force" in argv
+    positional = [a for a in argv[1:] if not a.startswith("--")]
+    workspace = positional[0] if positional else DEFAULT_WORKSPACE
+    path = seed(workspace, force=force)
+    print("Wrote {} ({} countries)".format(path, len(ISO_3166_ALPHA2)))
+
+
+if __name__ == "__main__":
+    main(sys.argv)

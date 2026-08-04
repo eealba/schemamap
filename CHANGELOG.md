@@ -5,6 +5,26 @@ All notable changes to SchemaMap are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - 2026-08-04
+
+### Added
+- **Values tab** in the detail notebook, visible only for catalog / lookup
+  tables (`lkp_*`, `lut_*`, `cat_*`). Renders a `ttk.Treeview` with the
+  column `cod_<table>` and one `descripcion_<lang>` column per language
+  profile, plus an Add / Save / Delete form to manage rows.
+- **Sibling values file**: each catalog table can be paired with a
+  `<TABLE_NAME>.values.json` file in the same module directory. One
+  isolated file per table keeps the hybrid storage layout intact and
+  git-friendly.
+- **Core API** (`core.workspace.Workspace`): `is_lookup_table_name`,
+  `list_values`, `get_values`, `save_values` plus the `LookupValue` and
+  `LookupValueSet` dataclasses. Atomic writes, schema validation, and
+  duplicate-code rejection at save time.
+- **cat_pais seed**: `scripts/seed_iso3166.py` emits a
+  `cat_pais.values.json` populated from ISO 3166-1 alpha-2
+  (Spanish + English names, 249 entries), seeded into the active data
+  workspace.
+
 ## [0.5.0] - 2026-08-04
 
 ### Added
