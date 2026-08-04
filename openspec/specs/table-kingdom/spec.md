@@ -1,0 +1,60 @@
+# table-kingdom Specification
+
+## Purpose
+TBD - created by archiving change replace-tree-with-table. Update Purpose after archive.
+## Requirements
+### Requirement: Table metadata stores a kingdom attribute
+The system SHALL support an optional `kingdom` field on each table's JSON metadata with an integer value of `1`, `2`, or `3`. When the field is absent or `null`, the table SHALL be treated as Unclassified. The field SHALL be stored in the table's own isolated JSON file.
+
+#### Scenario: Classified table
+- **WHEN** a table file contains `"kingdom": 2`
+- **THEN** the table is classified as Kingdom 2
+
+#### Scenario: Unclassified table
+- **WHEN** a table file has no `kingdom` field
+- **THEN** the table is treated as Unclassified
+
+#### Scenario: Invalid kingdom rejected
+- **WHEN** a table is saved with a `kingdom` value other than 1, 2, or 3
+- **THEN** the save is rejected by validation
+
+### Requirement: Schema and model accept kingdom
+The table JSON Schema SHALL accept the optional `kingdom` property with enum `[1, 2, 3]`. The typed table model SHALL expose the kingdom attribute, round-trip it through `from_dict`/`to_dict`, and omit it from serialized output when unset so pre-existing files remain unchanged.
+
+#### Scenario: Save classified table
+- **WHEN** a table with a kingdom of 1, 2, or 3 is saved
+- **THEN** it passes JSON Schema validation and the kingdom is persisted
+
+#### Scenario: Model round-trip
+- **WHEN** a table is loaded and saved without changing the kingdom
+- **THEN** the kingdom value is preserved
+
+#### Scenario: Unset kingdom not written
+- **WHEN** a table with no kingdom is saved
+- **THEN** the serialized file contains no `kingdom` key
+
+### Requirement: Table list exposes kingdom
+The system SHALL expose each table's kingdom through the table-list API so the navigation view can render and filter it without opening the full table editor.
+
+#### Scenario: List includes kingdom
+- **WHEN** the system lists the tables of a module
+- **THEN** each list entry includes its kingdom value (or Unclassified marker)
+
+### Requirement: User can classify a table
+The system SHALL let the user set a table's kingdom to Kingdom 1, Kingdom 2, Kingdom 3, or Unclassified through the UI, and persist it through the standard table save path. The detail panel SHALL show the current kingdom with a selector to change it.
+
+#### Scenario: Classify via detail panel
+- **WHEN** the user changes the kingdom in the table's general tab and saves
+- **THEN** the table file is updated with the new kingdom and the navigation grid reflects it
+
+#### Scenario: Reclassify to Unclassified
+- **WHEN** the user sets a table's kingdom to Unclassified and saves
+- **THEN** the `kingdom` field is removed from the table file
+
+### Requirement: Existing tables are classified
+The system SHALL ship a one-time migration that assigns a kingdom to every existing table in the `schemamap-insurance-pension-core` workspace using the classification rules in that workspace's `ARCHITECTURE.md` (Section 5): `cat_*` tables are Kingdom 3, entities holding physical data are Kingdom 1, and roles/N:M crosses are Kingdom 2.
+
+#### Scenario: Migration classifies all tables
+- **WHEN** the migration runs against the insurance-pension-core workspace
+- **THEN** each of the 13 tables receives its correct kingdom and no table remains unclassified
+
