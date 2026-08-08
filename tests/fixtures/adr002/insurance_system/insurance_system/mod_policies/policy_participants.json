@@ -1,0 +1,35 @@
+{
+  "table_name": "policy_participants",
+  "description": "Homogeneous intervinientes per ADR-002 (holder, beneficiary, broker...)",
+  "system_id": "insurance_system",
+  "module_id": "mod_policies",
+  "kingdom": 2,
+  "columns": [
+    {"name": "policy_participant_id", "type": "NUMBER", "nullable": false, "is_hidden": false, "is_autoincrement": true},
+    {"name": "entity_uuid", "type": "VARCHAR2", "length": 36, "nullable": false, "is_hidden": false},
+    {"name": "entity_code", "type": "VARCHAR2", "length": 20, "nullable": false, "is_hidden": false},
+    {"name": "policy_number", "type": "VARCHAR2", "length": 20, "nullable": false, "is_hidden": false},
+    {"name": "certificate_number", "type": "VARCHAR2", "length": 20, "nullable": false, "is_hidden": false},
+    {"name": "participant_role", "type": "VARCHAR2", "length": 30, "nullable": false, "is_hidden": false}
+  ],
+  "primary_key": ["policy_participant_id"],
+  "foreign_keys": [
+    {
+      "constraint_name": "fk_policy_participants_01",
+      "columns": ["entity_uuid", "entity_code"],
+      "target_system": "insurance_system",
+      "target_module": "mod_entities",
+      "target_table": "entities",
+      "target_columns": ["entity_uuid", "entity_code"]
+    },
+    {
+      "constraint_name": "fk_policy_participants_02",
+      "columns": ["policy_number", "certificate_number"],
+      "target_system": "insurance_system",
+      "target_module": "mod_policies",
+      "target_table": "policies",
+      "target_columns": ["policy_number", "certificate_number"]
+    }
+  ],
+  "indexes": []
+}
