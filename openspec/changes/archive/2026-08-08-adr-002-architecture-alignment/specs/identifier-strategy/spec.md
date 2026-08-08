@@ -2,9 +2,10 @@
 
 ## Purpose
 TBD - created by archiving change adr-002-architecture-alignment. Update Purpose after archive.
-## Requirements
+## ADDED Requirements
+
 ### Requirement: Tables and columns are named in English
-All table names and column names stored in SchemaMap JSON files
+Tables and columns SHALL be named in English. All table names and column names stored in SchemaMap JSON files SHALL be in English and SHALL match the pattern `^[A-Z0-9_]+$`
 SHALL be in English and SHALL match the pattern `^[A-Z0-9_]+$`.
 Saving a table whose `table_name` or any column `name` contains
 non-ASCII characters, lower-case letters, or characters outside
@@ -83,7 +84,7 @@ SHALL be rejected by validation.
 - **THEN** the save is rejected by validation
 
 ### Requirement: Table metadata declares its identifier strategy
-A table MAY declare an `identifiers` object inside its isolated
+Table metadata SHALL declare its identifier strategy. A table MAY declare an `identifiers` object inside its isolated JSON file
 JSON file. The object SHALL have three optional keys:
 - `internal_id` — string, the name of the single internal NUMBER
   column (typically the primary key).
@@ -129,7 +130,7 @@ table's own JSON file (no separate file).
 - **THEN** the save is rejected by validation
 
 ### Requirement: Identifier columns carry a role tag
-A column MAY declare a `role` whose value is one of `internal_id`,
+Identifier columns SHALL carry a role tag. A column MAY declare a `role` whose value is one of `internal_id`, `public_id`, `business_key`
 `public_id`, `business_key`. Columns without a `role` SHALL be
 treated as ordinary data columns. The role SHALL be optional and
 SHALL NOT change the column's data type or nullability rules.

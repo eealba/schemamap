@@ -4,7 +4,7 @@
 TBD - created by archiving change adr-002-architecture-alignment. Update Purpose after archive.
 ## Requirements
 ### Requirement: A canonical ENTITIES table is shipped
-A checked-in JSON file at
+A canonical ENTITIES table is shipped. A checked-in JSON file at the canonical location SHALL exist and SHALL validate against the table JSON Schema
 `tests/fixtures/adr002/insurance_system/mod_entities/ENTITIES.json`
 SHALL represent the canonical `ENTITIES` (Party) table defined
 by ADR-002. The file SHALL declare an `identifiers` block with
@@ -21,7 +21,7 @@ form, and SHALL have at most two words in the name.
 - **THEN** it validates against the table JSON Schema, the `internal_id` / `public_id` naming convention passes, the required indexes are present, and the table exposes all three identifier kinds
 
 ### Requirement: A canonical POLICIES table is shipped with two business keys
-A checked-in JSON file at
+A canonical POLICIES table is shipped with two business keys. A checked-in JSON file at the canonical location SHALL declare two business keys
 `tests/fixtures/adr002/insurance_system/mod_policies/POLICIES.json`
 SHALL represent the `POLICIES` table. The `identifiers` block
 SHALL declare `internal_id` and `business_key` with two entries
@@ -38,7 +38,7 @@ order. No `public_id` is declared.
 - **THEN** it has a unique index whose columns, in order, are `POLICY_NUMBER` then `CERTIFICATE_NUMBER`
 
 ### Requirement: A canonical ENTITY_ROLES table is shipped
-A checked-in JSON file at
+A canonical ENTITY_ROLES table is shipped. A checked-in JSON file at the canonical location SHALL represent the N:M join
 `tests/fixtures/adr002/insurance_system/mod_entities/ENTITY_ROLES.json`
 SHALL represent the `ENTITY_ROLES` join table. It SHALL have an
 FK to `ENTITIES` whose `target_columns` include both the
@@ -50,7 +50,7 @@ view can demonstrate the identifier-routing requirement.
 - **THEN** the returned edge's resolved target column is the `public_id` column of `ENTITIES` and the matched identifier kind is `public_id`
 
 ### Requirement: A canonical POLICY_PARTICIPANTS table is shipped
-A checked-in JSON file at
+A canonical POLICY_PARTICIPANTS table is shipped. A checked-in JSON file at the canonical location SHALL represent the homogeneous participants table
 `tests/fixtures/adr002/insurance_system/mod_policies/POLICY_PARTICIPANTS.json`
 SHALL represent the homogeneous participants table from
 ADR-002 section 4. It SHALL have an FK to `ENTITIES` (via
@@ -68,7 +68,7 @@ columns of `POLICIES`.
 - **THEN** the resolved target column is `POLICY_NUMBER` (the first declared) and the matched identifier kind is `business_key`
 
 ### Requirement: A canonical CAT_COUNTRY table is shipped (singular catalog)
-A checked-in JSON file at
+A canonical CAT_COUNTRY table is shipped. A checked-in JSON file at the canonical location SHALL represent a catalog of countries
 `tests/fixtures/adr002/insurance_system/mod_catalogs/CAT_COUNTRY.json`
 SHALL represent a catalog of countries. The `identifiers` block
 SHALL declare `internal_id` and a single alphanumerical
@@ -97,3 +97,4 @@ files).
 #### Scenario: All five fixture tables validate
 - **WHEN** the test runs against the five fixture files
 - **THEN** each table validates, the outgoing-dependencies API returns the expected edges, identifier routing reports `public_id` for the `ENTITIES` targets and `business_key` for the `POLICIES` targets, and the singular/plural naming rule is respected
+

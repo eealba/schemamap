@@ -4,7 +4,7 @@
 TBD - created by archiving change adr-002-architecture-alignment. Update Purpose after archive.
 ## Requirements
 ### Requirement: Operation ID metadata lives at the workspace level
-A workspace MAY declare an `operation_id` propagation policy
+Operation ID metadata SHALL live at the workspace level. A workspace MAY declare an `operation_id` propagation policy
 inside its `systems.json` (or per-system `metadata.json` for
 finer scope). The policy SHALL be an object with two optional
 fields: `propagation_header` (string, default `"X-Operation-Id"`)
@@ -27,7 +27,7 @@ covered by this capability.
 - **THEN** tables are unaffected and no error is raised
 
 ### Requirement: Identifier and policy metadata coexist on one table
-A table that declares an `identifiers` block, required identifier
+Identifier and policy metadata SHALL coexist on one table. A table that declares an `identifiers` block
 indexes, a `kingdom`, and inherits an operation-ID policy SHALL
 save and load round-trip without any field interfering with the
 others.
@@ -35,3 +35,4 @@ others.
 #### Scenario: All metadata on one table
 - **WHEN** a table is saved with `kingdom`, an `identifiers` block, the required indexes, and the workspace has an operation-ID policy
 - **THEN** all fields persist independently and the table loads back with the same values
+
