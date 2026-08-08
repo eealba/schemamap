@@ -61,19 +61,19 @@ class TestGetModuleRelations(unittest.TestCase):
     def setUp(self):
         self.tmp = _make_workspace()
         self.ws = Workspace(str(self.tmp))
-        # mod_customers: CAT_PAIS (lookup), ENTIDAD (FK -> CAT_PAIS internal)
+        # mod_customers: CAT_COUNTRY (lookup), ENTITIES (FK -> CAT_COUNTRY internal)
         self.ws.save_table("crm_system", "mod_customers",
-                           _table("CAT_PAIS", "mod_customers", kingdom=3))
-        entidad = _table("ENTIDAD", "mod_customers", kingdom=1,
-                         fks=[_fk("FK_ENT_PAIS", ["PAIS_ID"], "mod_customers", "CAT_PAIS")])
+                           _table("CAT_COUNTRY", "mod_customers", kingdom=3))
+        entidad = _table("ENTITIES", "mod_customers", kingdom=1,
+                         fks=[_fk("FK_ENT_PAIS", ["COUNTRY_ID"], "mod_customers", "CAT_COUNTRY")])
         entidad["columns"].append(
-            {"name": "PAIS_ID", "type": "NUMBER", "nullable": False, "is_hidden": False})
+            {"name": "COUNTRY_ID", "type": "NUMBER", "nullable": False, "is_hidden": False})
         self.ws.save_table("crm_system", "mod_customers", entidad)
-        # mod_billing: INVOICE FK -> ENTIDAD (external, points into mod_customers)
-        invoice = _table("INVOICE", "mod_billing", kingdom=1,
-                         fks=[_fk("FK_INV_ENT", ["ENT_ID"], "mod_customers", "ENTIDAD")])
+        # mod_billing: INVOICE FK -> ENTITIES (external, points into mod_customers)
+        invoice = _table("INVOICES", "mod_billing", kingdom=1,
+                         fks=[_fk("FK_INV_ENT", ["ENTITIES_ID"], "mod_customers", "ENTITIES")])
         invoice["columns"].append(
-            {"name": "ENT_ID", "type": "NUMBER", "nullable": False, "is_hidden": False})
+            {"name": "ENTITIES_ID", "type": "NUMBER", "nullable": False, "is_hidden": False})
         self.ws.save_table("crm_system", "mod_billing", invoice)
 
     def tearDown(self):
@@ -86,26 +86,26 @@ class TestGetModuleRelations(unittest.TestCase):
         mrel = self.ws.get_module_relations("crm_system", "mod_customers", None)
         # only in-module tables are nodes; external INVOICE is NOT shown
         names = {n.table_name for n in mrel.nodes}
-        self.assertEqual(names, {"ENTIDAD", "CAT_PAIS"})
+        self.assertEqual(names, {"ENTITIES", "CAT_COUNTRY"})
         # only the internal edge is present (external FK dropped)
-        self.assertEqual(self._edge_set(mrel), {("ENTIDAD", "CAT_PAIS")})
+        self.assertEqual(self._edge_set(mrel), {("ENTITIES", "CAT_COUNTRY")})
         self.assertTrue(all(e.direction == "internal" for e in mrel.edges))
 
     def test_filter_shows_only_visible_boxes(self):
-        # Only ENTIDAD visible -> single box, no edges (CAT_PAIS filtered out).
-        mrel = self.ws.get_module_relations("crm_system", "mod_customers", {"ENTIDAD"})
-        self.assertEqual({n.table_name for n in mrel.nodes}, {"ENTIDAD"})
+        # Only ENTITIES visible -> single box, no edges (CAT_COUNTRY filtered out).
+        mrel = self.ws.get_module_relations("crm_system", "mod_customers", {"ENTITIES"})
+        self.assertEqual({n.table_name for n in mrel.nodes}, {"ENTITIES"})
         self.assertEqual(mrel.edges, [])
 
-        # Only CAT_PAIS visible -> single box, no edges (source filtered out).
-        mrel2 = self.ws.get_module_relations("crm_system", "mod_customers", {"CAT_PAIS"})
-        self.assertEqual({n.table_name for n in mrel2.nodes}, {"CAT_PAIS"})
+        # Only CAT_COUNTRY visible -> single box, no edges (source filtered out).
+        mrel2 = self.ws.get_module_relations("crm_system", "mod_customers", {"CAT_COUNTRY"})
+        self.assertEqual({n.table_name for n in mrel2.nodes}, {"CAT_COUNTRY"})
         self.assertEqual(mrel2.edges, [])
 
         # Both visible -> edge appears.
         mrel3 = self.ws.get_module_relations("crm_system", "mod_customers",
-                                             {"CAT_PAIS", "ENTIDAD"})
-        self.assertEqual(self._edge_set(mrel3), {("ENTIDAD", "CAT_PAIS")})
+                                             {"CAT_COUNTRY", "ENTITIES"})
+        self.assertEqual(self._edge_set(mrel3), {("ENTITIES", "CAT_COUNTRY")})
 
     def test_empty_filter_yields_nothing(self):
         mrel = self.ws.get_module_relations("crm_system", "mod_customers", set())
@@ -113,20 +113,20 @@ class TestGetModuleRelations(unittest.TestCase):
         self.assertEqual(mrel.nodes, [])
 
     def test_dangling_fk_skipped(self):
-        ghost = _table("GHOSTLY", "mod_customers",
+        ghost = _table("GHOSTLIES", "mod_customers",
                        fks=[_fk("FK_GHOST", ["X_ID"], "mod_customers", "NOPE")])
         ghost["columns"].append(
             {"name": "X_ID", "type": "NUMBER", "nullable": True, "is_hidden": False})
         self.ws.save_table("crm_system", "mod_customers", ghost)
         mrel = self.ws.get_module_relations("crm_system", "mod_customers", None)
         self.assertNotIn("NOPE", {n.table_name for n in mrel.nodes})
-        # GHOSTLY still shows as a node (it is a visible in-module table)
-        self.assertIn("GHOSTLY", {n.table_name for n in mrel.nodes})
+        # GHOSTLIES still shows as a node (it is a visible in-module table)
+        self.assertIn("GHOSTLIES", {n.table_name for n in mrel.nodes})
 
     def test_external_fk_target_not_shown(self):
         # mod_billing INVOICE FKs into mod_customers -> external target dropped.
         mrel = self.ws.get_module_relations("crm_system", "mod_billing", None)
-        self.assertEqual({n.table_name for n in mrel.nodes}, {"INVOICE"})
+        self.assertEqual({n.table_name for n in mrel.nodes}, {"INVOICES"})
         self.assertEqual(mrel.edges, [])
 
 

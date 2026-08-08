@@ -232,10 +232,10 @@ class TestWorkspaceTableCRUD(unittest.TestCase):
         self.assertNotIn(key, self.ws._table_cache)
 
     def test_cache_invalidation_on_delete(self):
-        self.ws.save_table("crm_system", "mod_customers", _valid_table({"table_name": "T1"}))
-        self.ws.save_table("crm_system", "mod_customers", _valid_table({"table_name": "T2"}))
+        self.ws.save_table("crm_system", "mod_customers", _valid_table({"table_name": "T1S"}))
+        self.ws.save_table("crm_system", "mod_customers", _valid_table({"table_name": "T2S"}))
         self.ws.list_tables("crm_system", "mod_customers")
-        self.ws.delete_table("crm_system", "mod_customers", "T1")
+        self.ws.delete_table("crm_system", "mod_customers", "T1S")
         self.assertEqual(self.ws._table_cache, {})
 
     def test_read_table_uses_cache(self):

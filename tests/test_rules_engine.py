@@ -32,12 +32,12 @@ def _make_workspace():
     return tmp
 
 
-def _make_td(table_name="customers", columns=None, primary_key=None,
+def _make_td(table_name="CUSTOMERS", columns=None, primary_key=None,
              foreign_keys=None, system_id="crm_system", module_id="mod_customers"):
     if columns is None:
-        columns = [ColumnDef(name="id", col_type="NUMBER", nullable=False, is_hidden=False, is_autoincrement=True)]
+        columns = [ColumnDef(name="ID", col_type="NUMBER", nullable=False, is_hidden=False, is_autoincrement=True)]
     if primary_key is None:
-        primary_key = ["id"]
+        primary_key = ["ID"]
     if foreign_keys is None:
         foreign_keys = []
     return TableData(
@@ -172,7 +172,7 @@ class TestSingular(unittest.TestCase):
         self.assertEqual(v, [])
 
     def test_plural_s_fails(self):
-        td = _make_td(table_name="customers")
+        td = _make_td(table_name="CUSTOMERS")
         v = validate_rules([{"type": "singular", "params": {}}], td, _noop_context())
         self.assertEqual(len(v), 1)
 
@@ -226,43 +226,43 @@ class TestMaxLength(unittest.TestCase):
 class TestKingdomPK(unittest.TestCase):
 
     def test_entity_passes(self):
-        td = _make_td(table_name="customers", primary_key=["id"],
+        td = _make_td(table_name="CUSTOMERS", primary_key=["id"],
                        columns=[ColumnDef(name="id", col_type="NUMBER", nullable=False, is_hidden=False, is_autoincrement=True)])
         v = validate_rules([{"type": "kingdom_pk", "params": {"kingdoms": [
-            {"table_pattern": "^customers$", "pk_name": "id", "pk_type": "NUMBER", "autoincrement": True},
+            {"table_pattern": "^CUSTOMERS$", "pk_name": "id", "pk_type": "NUMBER", "autoincrement": True},
         ]}}], td, _noop_context())
         self.assertEqual(v, [])
 
     def test_wrong_pk_name_fails(self):
-        td = _make_td(table_name="customers", primary_key=["customer_id"],
-                       columns=[ColumnDef(name="customer_id", col_type="NUMBER", nullable=False, is_hidden=False, is_autoincrement=True)])
+        td = _make_td(table_name="CUSTOMERS", primary_key=["CUSTOMER_ID"],
+                       columns=[ColumnDef(name="CUSTOMER_ID", col_type="NUMBER", nullable=False, is_hidden=False, is_autoincrement=True)])
         v = validate_rules([{"type": "kingdom_pk", "params": {"kingdoms": [
-            {"table_pattern": "^customers$", "pk_name": "id", "pk_type": "NUMBER", "autoincrement": True},
+            {"table_pattern": "^CUSTOMERS$", "pk_name": "id", "pk_type": "NUMBER", "autoincrement": True},
         ]}}], td, _noop_context())
         self.assertEqual(len(v), 1)
         self.assertIn("id", v[0].message)
 
     def test_wrong_pk_type_fails(self):
-        td = _make_td(table_name="customers", primary_key=["id"],
+        td = _make_td(table_name="CUSTOMERS", primary_key=["id"],
                        columns=[ColumnDef(name="id", col_type="VARCHAR2", nullable=False, is_hidden=False, is_autoincrement=True)])
         v = validate_rules([{"type": "kingdom_pk", "params": {"kingdoms": [
-            {"table_pattern": "^customers$", "pk_name": "id", "pk_type": "NUMBER", "autoincrement": True},
+            {"table_pattern": "^CUSTOMERS$", "pk_name": "id", "pk_type": "NUMBER", "autoincrement": True},
         ]}}], td, _noop_context())
         self.assertEqual(len(v), 1)
         self.assertIn("VARCHAR2", v[0].message)
 
     def test_wrong_autoincrement_fails(self):
-        td = _make_td(table_name="customers", primary_key=["id"],
+        td = _make_td(table_name="CUSTOMERS", primary_key=["id"],
                        columns=[ColumnDef(name="id", col_type="NUMBER", nullable=False, is_hidden=False, is_autoincrement=False)])
         v = validate_rules([{"type": "kingdom_pk", "params": {"kingdoms": [
-            {"table_pattern": "^customers$", "pk_name": "id", "pk_type": "NUMBER", "autoincrement": True},
+            {"table_pattern": "^CUSTOMERS$", "pk_name": "id", "pk_type": "NUMBER", "autoincrement": True},
         ]}}], td, _noop_context())
         self.assertEqual(len(v), 1)
 
     def test_no_pk_skips_check(self):
-        td = _make_td(table_name="customers", primary_key=[])
+        td = _make_td(table_name="CUSTOMERS", primary_key=[])
         v = validate_rules([{"type": "kingdom_pk", "params": {"kingdoms": [
-            {"table_pattern": "^customers$", "pk_name": "id", "pk_type": "NUMBER", "autoincrement": True},
+            {"table_pattern": "^CUSTOMERS$", "pk_name": "id", "pk_type": "NUMBER", "autoincrement": True},
         ]}}], td, _noop_context())
         self.assertEqual(v, [])
 
@@ -270,12 +270,12 @@ class TestKingdomPK(unittest.TestCase):
         td = _make_td(table_name="other_table", primary_key=["pk"],
                        columns=[ColumnDef(name="pk", col_type="CHAR", nullable=False, is_hidden=False)])
         v = validate_rules([{"type": "kingdom_pk", "params": {"kingdoms": [
-            {"table_pattern": "^customers$", "pk_name": "id", "pk_type": "NUMBER", "autoincrement": True},
+            {"table_pattern": "^CUSTOMERS$", "pk_name": "id", "pk_type": "NUMBER", "autoincrement": True},
         ]}}], td, _noop_context())
         self.assertEqual(v, [])
 
     def test_empty_kingdoms_passes(self):
-        td = _make_td(table_name="customers")
+        td = _make_td(table_name="CUSTOMERS")
         v = validate_rules([{"type": "kingdom_pk", "params": {"kingdoms": []}}], td, _noop_context())
         self.assertEqual(v, [])
 
@@ -346,30 +346,30 @@ class TestColumnPrefixByFK(unittest.TestCase):
     def test_fk_prefix_matches(self):
         td = _make_td(foreign_keys=[
             ForeignKey(constraint_name="FK_CUST", columns=["cust_id"], target_system="crm_system",
-                       target_module="mod_customers", target_table="customers", target_columns=["id"]),
+                       target_module="mod_customers", target_table="CUSTOMERS", target_columns=["id"]),
         ])
         v = validate_rules([{"type": "column_prefix_by_fk", "params": {
-            "target_table_pattern": "^customer", "prefix": "cust_",
+            "target_table_pattern": "^CUSTOMER", "prefix": "cust_",
         }}], td, _noop_context())
         self.assertEqual(v, [])
 
     def test_fk_prefix_missing_fails(self):
         td = _make_td(foreign_keys=[
             ForeignKey(constraint_name="FK_CUST", columns=["ref_id"], target_system="crm_system",
-                       target_module="mod_customers", target_table="customers", target_columns=["id"]),
+                       target_module="mod_customers", target_table="CUSTOMERS", target_columns=["id"]),
         ])
         v = validate_rules([{"type": "column_prefix_by_fk", "params": {
-            "target_table_pattern": "^customer", "prefix": "cust_",
+            "target_table_pattern": "^CUSTOMER", "prefix": "cust_",
         }}], td, _noop_context())
         self.assertEqual(len(v), 1)
 
     def test_fk_not_matching_pattern_no_violation(self):
         td = _make_td(foreign_keys=[
             ForeignKey(constraint_name="FK_ORD", columns=["order_id"], target_system="crm_system",
-                       target_module="mod_orders", target_table="orders", target_columns=["id"]),
+                       target_module="mod_orders", target_table="ORDERS", target_columns=["id"]),
         ])
         v = validate_rules([{"type": "column_prefix_by_fk", "params": {
-            "target_table_pattern": "^customer", "prefix": "cust_",
+            "target_table_pattern": "^CUSTOMER", "prefix": "cust_",
         }}], td, _noop_context())
         self.assertEqual(v, [])
 
@@ -418,13 +418,13 @@ class TestFKMatchesReferencedPK(unittest.TestCase):
         return ws, tmp
 
     def test_fk_matches_pk(self):
-        ref_td = _make_td(table_name="customers", primary_key=["id"],
-                           columns=[ColumnDef(name="id", col_type="NUMBER", nullable=False, is_hidden=False, is_autoincrement=True)])
+        ref_td = _make_td(table_name="CUSTOMERS", primary_key=["ID"],
+                           columns=[ColumnDef(name="ID", col_type="NUMBER", nullable=False, is_hidden=False, is_autoincrement=True)])
         ws, tmp = self._make_ws_with_ref_table(ref_td)
 
-        td = _make_td(table_name="orders", foreign_keys=[
-            ForeignKey(constraint_name="FK_CUST", columns=["id"], target_system="crm_system",
-                       target_module="mod_customers", target_table="customers", target_columns=["id"]),
+        td = _make_td(table_name="ORDERS", foreign_keys=[
+            ForeignKey(constraint_name="FK_CUST", columns=["ID"], target_system="crm_system",
+                       target_module="mod_customers", target_table="CUSTOMERS", target_columns=["ID"]),
         ])
 
         def _ctx(sid, mid, tname):
@@ -438,13 +438,13 @@ class TestFKMatchesReferencedPK(unittest.TestCase):
         shutil.rmtree(str(tmp))
 
     def test_fk_does_not_match_pk(self):
-        ref_td = _make_td(table_name="customers", primary_key=["customer_id"],
-                           columns=[ColumnDef(name="customer_id", col_type="NUMBER", nullable=False, is_hidden=False)])
+        ref_td = _make_td(table_name="CUSTOMERS", primary_key=["CUSTOMER_ID"],
+                           columns=[ColumnDef(name="CUSTOMER_ID", col_type="NUMBER", nullable=False, is_hidden=False)])
         ws, tmp = self._make_ws_with_ref_table(ref_td)
 
-        td = _make_td(table_name="orders", foreign_keys=[
+        td = _make_td(table_name="ORDERS", foreign_keys=[
             ForeignKey(constraint_name="FK_CUST", columns=["id"], target_system="crm_system",
-                       target_module="mod_customers", target_table="customers", target_columns=["customer_id"]),
+                       target_module="mod_customers", target_table="CUSTOMERS", target_columns=["CUSTOMER_ID"]),
         ])
 
         def _ctx(sid, mid, tname):
@@ -458,7 +458,7 @@ class TestFKMatchesReferencedPK(unittest.TestCase):
         shutil.rmtree(str(tmp))
 
     def test_fk_ref_table_not_found_no_violation(self):
-        td = _make_td(table_name="orders", foreign_keys=[
+        td = _make_td(table_name="ORDERS", foreign_keys=[
             ForeignKey(constraint_name="FK_MISSING", columns=["x"], target_system="missing",
                        target_module="mod_missing", target_table="missing", target_columns=["y"]),
         ])
@@ -467,13 +467,13 @@ class TestFKMatchesReferencedPK(unittest.TestCase):
         self.assertEqual(v, [])
 
     def test_fk_no_pk_no_violation(self):
-        ref_td = _make_td(table_name="empty_pk", primary_key=[],
-                           columns=[ColumnDef(name="x", col_type="NUMBER", nullable=False, is_hidden=False)])
+        ref_td = _make_td(table_name="EMPTY_PKS", primary_key=[],
+                           columns=[ColumnDef(name="X", col_type="NUMBER", nullable=False, is_hidden=False)])
         ws, tmp = self._make_ws_with_ref_table(ref_td)
 
-        td = _make_td(table_name="orders", foreign_keys=[
-            ForeignKey(constraint_name="FK_X", columns=["x"], target_system="crm_system",
-                       target_module="mod_customers", target_table="empty_pk", target_columns=["x"]),
+        td = _make_td(table_name="ORDERS", foreign_keys=[
+            ForeignKey(constraint_name="FK_X", columns=["X"], target_system="crm_system",
+                       target_module="mod_customers", target_table="EMPTY_PKS", target_columns=["X"]),
         ])
 
         def _ctx(sid, mid, tname):
@@ -541,7 +541,7 @@ class TestNoMVD(unittest.TestCase):
         self.assertEqual(len(v), 1)
 
     def test_single_fk_not_flagged(self):
-        td = _make_td(table_name="orders", primary_key=["id"],
+        td = _make_td(table_name="ORDERS", primary_key=["id"],
                        columns=[ColumnDef(name="id", col_type="NUMBER", nullable=False, is_hidden=False),
                                 ColumnDef(name="cust_id", col_type="NUMBER", nullable=False, is_hidden=False)],
                        foreign_keys=[
@@ -584,18 +584,18 @@ class TestNoMVD(unittest.TestCase):
 class TestSeverityBehavior(unittest.TestCase):
 
     def test_rule_assigns_severity_from_config(self):
-        td = _make_td(table_name="customers")
+        td = _make_td(table_name="CUSTOMERS")
         v = validate_rules([{"type": "singular", "params": {}, "severity": "warning"}], td, _noop_context())
         self.assertEqual(len(v), 1)
         self.assertEqual(v[0].severity, "warning")
 
     def test_default_severity_is_error(self):
-        td = _make_td(table_name="customers")
+        td = _make_td(table_name="CUSTOMERS")
         v = validate_rules([{"type": "singular", "params": {}}], td, _noop_context())
         self.assertEqual(v[0].severity, "error")
 
     def test_multiple_violations_all_get_severity(self):
-        td = _make_td(table_name="customers", columns=[
+        td = _make_td(table_name="CUSTOMERS", columns=[
             ColumnDef(name="num_a", col_type="NUMBER", nullable=False, is_hidden=False),
             ColumnDef(name="num_b", col_type="NUMBER", nullable=False, is_hidden=False),
         ])
@@ -692,14 +692,14 @@ class TestSaveTimeHook(unittest.TestCase):
 
     def _valid_save_data(self, overrides=None):
         data = {
-            "table_name": "customers",
+            "table_name": "CUSTOMERS",
             "description": "Test",
             "system_id": "crm_system",
             "module_id": "mod_customers",
             "columns": [
-                {"name": "id", "type": "NUMBER", "nullable": False, "is_hidden": False},
+                {"name": "ID", "type": "NUMBER", "nullable": False, "is_hidden": False},
             ],
-            "primary_key": ["id"],
+            "primary_key": ["ID"],
             "foreign_keys": [],
             "indexes": [],
         }
@@ -710,28 +710,28 @@ class TestSaveTimeHook(unittest.TestCase):
     def test_save_blocked_by_rule_error(self):
         self.ws.save_rules([{"type": "singular", "enabled": True, "params": {}, "severity": "error"}])
         with self.assertRaises(ValueError) as cm:
-            self.ws.save_table("crm_system", "mod_customers", self._valid_save_data({"table_name": "customers"}))
+            self.ws.save_table("crm_system", "mod_customers", self._valid_save_data({"table_name": "CUSTOMERS"}))
         self.assertIn("Rule validation failed", str(cm.exception))
 
     def test_save_allowed_by_rule_warning(self):
         self.ws.save_rules([{"type": "singular", "enabled": True, "params": {}, "severity": "warning"}])
-        self.ws.save_table("crm_system", "mod_customers", self._valid_save_data({"table_name": "customers"}))
-        self.assertTrue((self.tmp / "crm_system" / "mod_customers" / "customers.json").exists())
+        self.ws.save_table("crm_system", "mod_customers", self._valid_save_data({"table_name": "CUSTOMERS"}))
+        self.assertTrue((self.tmp / "crm_system" / "mod_customers" / "CUSTOMERS.json").exists())
 
     def test_warning_persists_on_read(self):
         self.ws.save_rules([{"type": "singular", "enabled": True, "params": {}, "severity": "warning"}])
-        self.ws.save_table("crm_system", "mod_customers", self._valid_save_data({"table_name": "customers"}))
-        _, warnings = self.ws.read_table("crm_system", "mod_customers", "customers")
+        self.ws.save_table("crm_system", "mod_customers", self._valid_save_data({"table_name": "CUSTOMERS"}))
+        _, warnings = self.ws.read_table("crm_system", "mod_customers", "CUSTOMERS")
         self.assertTrue(any("singular" in w for w in warnings), "Warnings: {}".format(warnings))
 
     def test_save_without_rules_succeeds(self):
-        self.ws.save_table("crm_system", "mod_customers", self._valid_save_data({"table_name": "customer_data"}))
-        self.assertTrue((self.tmp / "crm_system" / "mod_customers" / "customer_data.json").exists())
+        self.ws.save_table("crm_system", "mod_customers", self._valid_save_data({"table_name": "CUSTOMERS"}))
+        self.assertTrue((self.tmp / "crm_system" / "mod_customers" / "CUSTOMERS.json").exists())
 
     def test_disabled_rules_not_evaluated(self):
         self.ws.save_rules([{"type": "singular", "enabled": False, "params": {}, "severity": "error"}])
-        self.ws.save_table("crm_system", "mod_customers", self._valid_save_data({"table_name": "customers"}))
-        self.assertTrue((self.tmp / "crm_system" / "mod_customers" / "customers.json").exists())
+        self.ws.save_table("crm_system", "mod_customers", self._valid_save_data({"table_name": "CUSTOMERS"}))
+        self.assertTrue((self.tmp / "crm_system" / "mod_customers" / "CUSTOMERS.json").exists())
 
 
 # ------------------------------------------------------------------ #
@@ -750,14 +750,14 @@ class TestBatchValidation(unittest.TestCase):
 
     def _valid_save_data(self, overrides=None):
         data = {
-            "table_name": "customers",
+            "table_name": "CUSTOMERS",
             "description": "Test",
             "system_id": "crm_system",
             "module_id": "mod_customers",
             "columns": [
-                {"name": "id", "type": "NUMBER", "nullable": False, "is_hidden": False},
+                {"name": "ID", "type": "NUMBER", "nullable": False, "is_hidden": False},
             ],
-            "primary_key": ["id"],
+            "primary_key": ["ID"],
             "foreign_keys": [],
             "indexes": [],
         }
@@ -766,9 +766,9 @@ class TestBatchValidation(unittest.TestCase):
         return data
 
     def test_batch_iterates_all_tables(self):
-        self.ws.save_table("crm_system", "mod_customers", self._valid_save_data({"table_name": "customer_data"}))
+        self.ws.save_table("crm_system", "mod_customers", self._valid_save_data({"table_name": "CUSTOMERS"}))
         self.ws.save_table("crm_system", "mod_orders", self._valid_save_data({
-            "table_name": "order_data", "module_id": "mod_orders",
+            "table_name": "ORDERS", "module_id": "mod_orders",
         }))
 
         import os
@@ -789,18 +789,18 @@ class TestBatchValidation(unittest.TestCase):
 
     def test_batch_mvd_detected(self):
         self.ws.save_table("crm_system", "mod_customers", self._valid_save_data({
-            "table_name": "bridge",
+            "table_name": "BRIDGES",
             "columns": [
-                {"name": "id", "type": "NUMBER", "nullable": False, "is_hidden": False},
-                {"name": "cust_id", "type": "NUMBER", "nullable": False, "is_hidden": False},
-                {"name": "order_id", "type": "NUMBER", "nullable": False, "is_hidden": False},
+                {"name": "ID", "type": "NUMBER", "nullable": False, "is_hidden": False},
+                {"name": "CUST_ID", "type": "NUMBER", "nullable": False, "is_hidden": False},
+                {"name": "ORDER_ID", "type": "NUMBER", "nullable": False, "is_hidden": False},
             ],
-            "primary_key": ["id"],
+            "primary_key": ["ID"],
             "foreign_keys": [
-                {"constraint_name": "FK_CUST", "columns": ["cust_id"], "target_system": "crm_system",
-                 "target_module": "mod_customers", "target_table": "customer_data", "target_columns": ["id"]},
-                {"constraint_name": "FK_ORD", "columns": ["order_id"], "target_system": "crm_system",
-                 "target_module": "mod_orders", "target_table": "order_data", "target_columns": ["id"]},
+                {"constraint_name": "FK_CUST", "columns": ["CUST_ID"], "target_system": "crm_system",
+                 "target_module": "mod_customers", "target_table": "CUSTOMERS", "target_columns": ["ID"]},
+                {"constraint_name": "FK_ORD", "columns": ["ORDER_ID"], "target_system": "crm_system",
+                 "target_module": "mod_orders", "target_table": "ORDERS", "target_columns": ["ID"]},
             ],
         }))
 
@@ -898,13 +898,13 @@ class TestRegistry(unittest.TestCase):
         self.assertEqual(set(_RULE_REGISTRY.keys()), expected)
 
     def test_disabled_rule_skipped(self):
-        td = _make_td(table_name="customers")
+        td = _make_td(table_name="CUSTOMERS")
         v = validate_rules([{"type": "singular", "enabled": False, "params": {}, "severity": "error"}],
                            td, _noop_context())
         self.assertEqual(v, [])
 
     def test_unknown_rule_type_skipped(self):
-        td = _make_td(table_name="customers")
+        td = _make_td(table_name="CUSTOMERS")
         v = validate_rules([{"type": "nonexistent", "params": {}, "severity": "error"}],
                            td, _noop_context())
         self.assertEqual(v, [])

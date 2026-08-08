@@ -55,65 +55,65 @@ class TestGetTableRelations(unittest.TestCase):
         shutil.rmtree(str(self.tmp))
 
     def test_resolves_dependencies_and_dependents(self):
-        cat_pais = _table("CAT_PAIS", "mod_customers", kingdom=3)
-        cat_tipo = _table("CAT_TIPO_ENTIDAD", "mod_customers", kingdom=3)
+        cat_pais = _table("CAT_COUNTRY", "mod_customers", kingdom=3)
+        cat_tipo = _table("CAT_ENTITY_TYPE", "mod_customers", kingdom=3)
         self.ws.save_table("crm_system", "mod_customers", cat_pais)
         self.ws.save_table("crm_system", "mod_customers", cat_tipo)
 
-        entidad = _table("ENTIDAD", "mod_customers", kingdom=1, pk_col="ID", fks=[
+        entidad = _table("ENTITIES", "mod_customers", kingdom=1, pk_col="ID", fks=[
             {"constraint_name": "FK_ENT_PAIS",
-             "columns": ["PAIS_ID"], "target_columns": ["ID"],
+             "columns": ["COUNTRY_ID"], "target_columns": ["ID"],
              "target_system": "crm_system", "target_module": "mod_customers",
-             "target_table": "CAT_PAIS"},
+             "target_table": "CAT_COUNTRY"},
             {"constraint_name": "FK_ENT_TIPO",
              "columns": ["TIPO_ID"], "target_columns": ["ID"],
              "target_system": "crm_system", "target_module": "mod_customers",
-             "target_table": "CAT_TIPO_ENTIDAD"},
+             "target_table": "CAT_ENTITY_TYPE"},
         ])
-        # add PAIS_ID + TIPO_ID columns
+        # add COUNTRY_ID + TIPO_ID columns
         entidad["columns"].extend([
-            {"name": "PAIS_ID", "type": "NUMBER", "nullable": False, "is_hidden": False},
+            {"name": "COUNTRY_ID", "type": "NUMBER", "nullable": False, "is_hidden": False},
             {"name": "TIPO_ID", "type": "NUMBER", "nullable": False, "is_hidden": False},
         ])
         self.ws.save_table("crm_system", "mod_customers", entidad)
 
-        # A table in a different module that references ENTIDAD
-        invoice = _table("INVOICE", "mod_billing", kingdom=1, fks=[
+        # A table in a different module that references ENTITIES
+        invoice = _table("INVOICES", "mod_billing", kingdom=1, fks=[
             {"constraint_name": "FK_INV_ENT",
-             "columns": ["ENT_ID"], "target_columns": ["ID"],
+             "columns": ["ENTITIES_ID"], "target_columns": ["ID"],
              "target_system": "crm_system", "target_module": "mod_customers",
-             "target_table": "ENTIDAD"},
+             "target_table": "ENTITIES"},
         ])
         invoice["columns"].append(
-            {"name": "ENT_ID", "type": "NUMBER", "nullable": False, "is_hidden": False}
+            {"name": "ENTITIES_ID", "type": "NUMBER", "nullable": False, "is_hidden": False}
         )
         self.ws.save_table("crm_system", "mod_billing", invoice)
 
-        rel = self.ws.get_table_relations("crm_system", "mod_customers", "ENTIDAD")
+        rel = self.ws.get_table_relations("crm_system", "mod_customers", "ENTITIES")
 
-        self.assertEqual(rel.table_name, "ENTIDAD")
+        self.assertEqual(rel.table_name, "ENTITIES")
         self.assertEqual({e.table.table_name for e in rel.dependencies},
-                         {"CAT_PAIS", "CAT_TIPO_ENTIDAD"})
+                         {"CAT_COUNTRY", "CAT_ENTITY_TYPE"})
         self.assertEqual({e.table.kingdom for e in rel.dependencies}, {3})
         for e in rel.dependencies:
             self.assertEqual(e.target_columns, ["ID"])
         self.assertEqual(len(rel.dependents), 1)
-        self.assertEqual(rel.dependents[0].table.table_name, "INVOICE")
+        self.assertEqual(rel.dependents[0].table.table_name, "INVOICES")
         self.assertEqual(rel.dependents[0].constraint_name, "FK_INV_ENT")
-        self.assertEqual(rel.dependents[0].columns, ["ENT_ID"])
+        self.assertEqual(rel.dependents[0].columns, ["ENTITIES_ID"])
         self.assertEqual(rel.dependents[0].target_columns, ["ID"])
         self.assertEqual(rel.dependents[0].table.kingdom, 1)
 
     def test_no_dependencies_or_dependents(self):
-        lonely = _table("LONELY", "mod_customers", kingdom=1)
+        lonely = _table("LONELIES", "mod_customers", kingdom=1)
         self.ws.save_table("crm_system", "mod_customers", lonely)
 
-        rel = self.ws.get_table_relations("crm_system", "mod_customers", "LONELY")
+        rel = self.ws.get_table_relations("crm_system", "mod_customers", "LONELIES")
         self.assertEqual(rel.dependencies, [])
         self.assertEqual(rel.dependents, [])
 
     def test_dangling_fk_target_is_skipped(self):
-        entidad = _table("ENTIDAD", "mod_customers", fks=[
+        entidad = _table("ENTITIES", "mod_customers", fks=[
             {"constraint_name": "FK_MISSING",
              "columns": ["X_ID"], "target_columns": ["ID"],
              "target_system": "crm_system", "target_module": "mod_customers",
@@ -124,7 +124,7 @@ class TestGetTableRelations(unittest.TestCase):
         )
         self.ws.save_table("crm_system", "mod_customers", entidad)
 
-        rel = self.ws.get_table_relations("crm_system", "mod_customers", "ENTIDAD")
+        rel = self.ws.get_table_relations("crm_system", "mod_customers", "ENTITIES")
         self.assertEqual(rel.dependencies, [])
         self.assertEqual(rel.dependents, [])
 
@@ -135,7 +135,7 @@ class TestGetTableRelations(unittest.TestCase):
         rel_empty = self.ws.get_table_relations("crm_system", "mod_customers", "CAT_X")
         self.assertEqual(rel_empty.dependents, [])
 
-        ent = _table("ENT", "mod_customers", fks=[
+        ent = _table("ENTITIES", "mod_customers", fks=[
             {"constraint_name": "FK_ENT_X",
              "columns": ["X_ID"], "target_columns": ["ID"],
              "target_system": "crm_system", "target_module": "mod_customers",
@@ -148,4 +148,4 @@ class TestGetTableRelations(unittest.TestCase):
 
         rel_after = self.ws.get_table_relations("crm_system", "mod_customers", "CAT_X")
         self.assertEqual(len(rel_after.dependents), 1)
-        self.assertEqual(rel_after.dependents[0].table.table_name, "ENT")
+        self.assertEqual(rel_after.dependents[0].table.table_name, "ENTITIES")

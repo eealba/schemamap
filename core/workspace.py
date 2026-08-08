@@ -57,6 +57,12 @@ class Workspace:
         # first-call latency vs. per-render cost. Upgrade path: persist to disk
         # or partition by system to cap scan size.
         self._reverse_fk_cache: Optional[Dict[str, List[RelationEdge]]] = None
+        # Cached operation_id policies keyed by system_id, computed on first
+        # access. Per-system override (metadata.json) wins over the workspace
+        # default (systems.json). ponytail: simple in-memory cache; if a
+        # workspace later supports hot-reload of systems.json we will need to
+        # invalidate this too.
+        self._op_policy_cache: Dict[str, "OperationIdPolicy"] = {}
 
         if not self._root.exists():
             raise WorkspaceError("Workspace root does not exist: {}".format(self._root))
@@ -371,12 +377,16 @@ class Workspace:
             return (None, ["Parse error in {}: {}".format(path.name, e)])
 
     def save_table(self, system_id: str, module_id: str, data: dict) -> None:
-        from core.validation import validate_table
+        from core.validation import validate_table, validate_table_rules
         from core.models import TableData
 
         errs = validate_table(data)
         if errs:
             raise ValueError("Validation failed: {}".format("; ".join(errs)))
+
+        rule_errs = validate_table_rules(data)
+        if rule_errs:
+            raise ValueError("Validation failed: {}".format("; ".join(rule_errs)))
 
         rules_config = self.get_rules()
         rule_errs: List[str] = []
@@ -630,6 +640,43 @@ class Workspace:
                 return s
         raise ValueError("System not found: {}".format(system_id))
 
+    def get_operation_id_policy(self, system_id: str) -> "OperationIdPolicy":
+        """Return the operation-id propagation policy for `system_id`.
+
+        Resolution order: per-system `metadata.json` wins over the
+        workspace-level `systems.json` block. Missing blocks return the
+        default `OperationIdPolicy` (header `X-Operation-Id`, not required).
+        """
+        from core.models import OperationIdPolicy
+        if system_id in self._op_policy_cache:
+            return self._op_policy_cache[system_id]
+
+        policy: Optional[OperationIdPolicy] = None
+
+        meta_path = self._metadata_path(system_id)
+        if meta_path.exists():
+            try:
+                meta_raw = json.loads(meta_path.read_text(encoding="utf-8"))
+            except (json.JSONDecodeError, OSError):
+                meta_raw = None
+            if isinstance(meta_raw, dict) and isinstance(meta_raw.get("operation_id"), dict):
+                policy = OperationIdPolicy.from_dict(meta_raw["operation_id"])
+
+        if policy is None:
+            sys_data = self._read_systems_json()
+            for s in sys_data.get("systems", []):
+                if s.get("system_id") == system_id:
+                    op = s.get("operation_id")
+                    if isinstance(op, dict):
+                        policy = OperationIdPolicy.from_dict(op)
+                    break
+
+        if policy is None:
+            policy = OperationIdPolicy()
+
+        self._op_policy_cache[system_id] = policy
+        return policy
+
     def get_table(self, system_id: str, module_id: str, table_name: str) -> "Optional[TableData]":
         from core.models import TableData
         raw, _ = self.read_table(system_id, module_id, table_name)
@@ -646,6 +693,10 @@ class Workspace:
 
     def get_table_relations(self, system_id: str, module_id: str,
                             table_name: str) -> TableRelations:
+        from core.identifier_routing import (
+            resolve_fk_target_column,
+            matched_identifier_kind,
+        )
         td = self.get_table(system_id, module_id, table_name)
         dependencies: List[RelationEdge] = []
         if td is not None:
@@ -655,11 +706,21 @@ class Workspace:
                 )
                 if target is None:
                     continue
+                target_td = self.get_table(
+                    fk.target_system, fk.target_module, fk.target_table
+                )
+                resolved = None
+                kind = None
+                if target_td is not None:
+                    resolved = resolve_fk_target_column(target_td, fk.target_columns)
+                    kind = matched_identifier_kind(target_td, resolved)
                 dependencies.append(RelationEdge(
                     constraint_name=fk.constraint_name,
                     columns=list(fk.columns),
                     target_columns=list(fk.target_columns),
                     table=target,
+                    resolved_target_column=resolved,
+                    matched_identifier_kind=kind,
                 ))
 
         reverse = self._get_reverse_index()
@@ -791,6 +852,12 @@ class Workspace:
                         )
                         if target is None:
                             continue
+                        from core.identifier_routing import (
+                            resolve_fk_target_column,
+                            matched_identifier_kind,
+                        )
+                        resolved = resolve_fk_target_column(td, fk.target_columns)
+                        kind = matched_identifier_kind(td, resolved)
                         key = self._cache_key(fk.target_system, fk.target_module, fk.target_table)
                         index.setdefault(key, []).append(RelationEdge(
                             constraint_name=fk.constraint_name,
@@ -803,6 +870,8 @@ class Workspace:
                                 system_id=sid,
                                 module_id=mid,
                             ),
+                            resolved_target_column=resolved,
+                            matched_identifier_kind=kind,
                         ))
         self._reverse_fk_cache = index
         return index

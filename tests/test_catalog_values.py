@@ -43,7 +43,7 @@ class IsLookupTableNameTests(unittest.TestCase):
             self.assertTrue(is_lookup_table_name(name), name)
 
     def test_negative(self):
-        for name in ("customer", "order_item", "fact_sales", "lkp", "CAT_PAIS", ""):
+        for name in ("customer", "order_item", "fact_sales", "lkp", "CAT_COUNTRY", ""):
             self.assertFalse(is_lookup_table_name(name), name)
 
 

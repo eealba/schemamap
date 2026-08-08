@@ -2,7 +2,7 @@
 Domain model dataclasses.  The UI imports these; it never touches raw dicts.
 """
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 
 @dataclass
@@ -24,6 +24,31 @@ class TableInfo:
     kingdom: Optional[int] = None
     system_id: Optional[str] = None
     module_id: Optional[str] = None
+    identifiers: Optional[Dict[str, Any]] = None
+
+
+_VALID_COLUMN_ROLES = {"internal_id", "public_id", "business_key"}
+
+
+@dataclass
+class OperationIdPolicy:
+    propagation_header: str = "X-Operation-Id"
+    required: bool = False
+
+    @staticmethod
+    def from_dict(d: Optional[Dict[str, Any]]) -> "OperationIdPolicy":
+        if not d:
+            return OperationIdPolicy()
+        return OperationIdPolicy(
+            propagation_header=str(d.get("propagation_header", "X-Operation-Id")),
+            required=bool(d.get("required", False)),
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "propagation_header": self.propagation_header,
+            "required": self.required,
+        }
 
 
 @dataclass
@@ -42,9 +67,17 @@ class ColumnDef:
     unique_constraint: bool = False
     check_constraint: Optional[str] = None
     default_value: Optional[str] = None
+    role: Optional[str] = None  # one of internal_id | public_id | business_key, or None
 
     @staticmethod
     def from_dict(d: dict) -> "ColumnDef":
+        role = d.get("role")
+        if role is not None and role not in _VALID_COLUMN_ROLES:
+            raise ValueError(
+                "Column '{}' has invalid role '{}'; must be one of {}".format(
+                    d.get("name"), role, sorted(_VALID_COLUMN_ROLES)
+                )
+            )
         return ColumnDef(
             name=d["name"],
             col_type=d["type"],
@@ -60,6 +93,7 @@ class ColumnDef:
             unique_constraint=d.get("unique_constraint", False),
             check_constraint=d.get("check_constraint"),
             default_value=d.get("default_value"),
+            role=role,
         )
 
     def to_dict(self) -> dict:
@@ -89,6 +123,8 @@ class ColumnDef:
             d["check_constraint"] = self.check_constraint
         if self.default_value is not None:
             d["default_value"] = self.default_value
+        if self.role is not None:
+            d["role"] = self.role
         return d
 
 
@@ -129,6 +165,8 @@ class RelationEdge:
     columns: List[str]
     target_columns: List[str]
     table: TableInfo
+    resolved_target_column: Optional[str] = None
+    matched_identifier_kind: Optional[str] = None  # "public_id" | "business_key" | None
 
 
 @dataclass
@@ -200,12 +238,16 @@ class TableData:
     foreign_keys: List[ForeignKey]
     indexes: List[IndexDef]
     kingdom: Optional[int] = None
+    identifiers: Optional[Dict[str, Any]] = None
 
     @staticmethod
     def from_dict(d: dict) -> "TableData":
         pk = d.get("primary_key") or []
         if isinstance(pk, str):
             pk = [pk]
+        raw_identifiers = d.get("identifiers")
+        if raw_identifiers is not None and not isinstance(raw_identifiers, dict):
+            raise ValueError("identifiers must be an object")
         return TableData(
             table_name=d.get("table_name", ""),
             system_id=d.get("system_id", ""),
@@ -216,6 +258,7 @@ class TableData:
             foreign_keys=[ForeignKey.from_dict(f) for f in d.get("foreign_keys", [])],
             indexes=[IndexDef.from_dict(i) for i in d.get("indexes", [])],
             kingdom=d.get("kingdom"),
+            identifiers=raw_identifiers,
         )
 
     def to_dict(self) -> dict:
@@ -231,6 +274,8 @@ class TableData:
         }
         if self.kingdom is not None:
             d["kingdom"] = self.kingdom
+        if self.identifiers is not None:
+            d["identifiers"] = self.identifiers
         return d
 
 

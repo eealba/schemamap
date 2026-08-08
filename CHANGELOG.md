@@ -5,6 +5,73 @@ All notable changes to SchemaMap are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.0] - 2026-08-08
+
+### Added
+- **ADR-002 identifier strategy**: tables may declare an `identifiers`
+  block with `internal_id` (single NUMBER, expected name `<TABLE>_ID`),
+  `public_id` (single UUID, expected name `<TABLE>_UUID`), and a
+  `business_key` object mapping a semantic name to a column (zero,
+  one, or many entries). Columns may carry a matching `role` of
+  `internal_id`, `public_id`, or `business_key`. Existing
+  audit-style roles are no longer allowed; audit-related columns
+  are ordinary data columns without a role. The block is opt-in
+  and round-trips through `TableData.from_dict` / `to_dict`.
+- **English + plural / singular naming convention**: table and
+  column names are required to match `^[A-Z0-9_]+$` and use
+  English. Operative table names must end with `S`; catalog /
+  lookup table names (`CAT_*`, `LKP_*`, `LUT_*`) must be
+  singular. Word count is bounded (tables 1-2 after catalog
+  prefix, columns 1-3). All rules are strict-on-write; existing
+  workspaces are not migrated and still load lenient-on-read.
+- **Required identifier indexes**: a table that declares a
+  `public_id` must have a (non-unique) index covering that
+  column. A table that declares one or more `business_key`
+  columns must have a unique index whose column list, in order,
+  exactly matches the union of the `business_key` values.
+- **`core.identifier_routing.resolve_fk_target_column`**: a pure
+  helper that resolves a foreign key's `target_columns` to the
+  column the FK actually points to (preference order: public_id,
+  then any business_key, then the first declared column). A
+  sibling helper `matched_identifier_kind` reports which kind
+  was matched. Both are UI-agnostic, tkinter-free, and re-exported
+  from `core/__init__.py`.
+- **`RelationEdge` carries the resolved target**: outgoing
+  dependencies and reverse-dependents now include
+  `resolved_target_column` and `matched_identifier_kind` so the
+  relations view can render `-> public_id ENTITIES_UUID` style
+  arrows. Existing `RelationEdge` consumers are unaffected
+  (both fields default to `None`).
+- **Operation-ID propagation policy**: an `operation_id` block
+  can be declared at workspace level (`systems.json`) and
+  overridden per system (`metadata.json`). The block records
+  the HTTP header name used to propagate the operation id and
+  whether propagation is required. Tables inherit the policy
+  and never carry it themselves. Exposed via
+  `Workspace.get_operation_id_policy(system_id)`.
+- **ADR-002 fixture workspace** under `tests/fixtures/adr002/`
+  with `ENTITIES`, `POLICIES` (two business keys, unique
+  composite index), `ENTITY_ROLES`, `POLICY_PARTICIPANTS`
+  (cross-module FKs), and `CAT_COUNTRY` (singular catalog).
+  Plus a self-check test (`tests/test_adr002_alignment.py`,
+  8 scenarios) that loads the fixture, validates the
+  relations API, the singular/plural rule, and the
+  identifier-kind routing for every FK edge.
+- **Relations view** now prints the identifier kind and the
+  resolved target column below each FK constraint name
+  (e.g. `-> public_id ENTITIES_UUID`).
+
+### Changed
+- **`schemas/table.json`** accepts the new optional
+  `identifiers` block and the `role` enum on columns. Both
+  are additions; existing fields and required lists are
+  unchanged.
+- **Existing tests** were migrated to use English, plural,
+  uppercase table / column names that satisfy the new
+  strict-on-write rules (e.g. `ENTIDADES` → `ENTITIES`,
+  `CAT_PAIS` → `CAT_COUNTRY`). The migration is a rename only;
+  no assertion logic changed.
+
 ## [0.7.0] - 2026-08-04
 
 ### Added
