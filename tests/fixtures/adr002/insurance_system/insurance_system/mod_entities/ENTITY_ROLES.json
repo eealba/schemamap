@@ -1,0 +1,25 @@
+{
+  "table_name": "ENTITY_ROLES",
+  "description": "N:M join: an entity has zero or more role affiliations",
+  "system_id": "insurance_system",
+  "module_id": "mod_entities",
+  "kingdom": 2,
+  "columns": [
+    {"name": "ENTITY_ROLES_ID", "type": "NUMBER", "nullable": false, "is_hidden": false, "is_autoincrement": true},
+    {"name": "ENTITIES_UUID", "type": "VARCHAR2", "length": 36, "nullable": false, "is_hidden": false},
+    {"name": "ENTITIES_CODE", "type": "VARCHAR2", "length": 20, "nullable": false, "is_hidden": false},
+    {"name": "ROLE_CODE", "type": "VARCHAR2", "length": 30, "nullable": false, "is_hidden": false}
+  ],
+  "primary_key": ["ENTITY_ROLES_ID"],
+  "foreign_keys": [
+    {
+      "constraint_name": "FK_ENTROLES_ENT",
+      "columns": ["ENTITIES_UUID", "ENTITIES_CODE"],
+      "target_system": "insurance_system",
+      "target_module": "mod_entities",
+      "target_table": "ENTITIES",
+      "target_columns": ["ENTITIES_UUID", "ENTITIES_CODE"]
+    }
+  ],
+  "indexes": []
+}

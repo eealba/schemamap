@@ -89,3 +89,66 @@ Required structure:
 - Write Operations: When saving structural updates, the Core Data Layer (`core/workspace.py`) calls `core.validation` which loads schemas from `schemas/*.json` and validates data against them at the trust boundary (before write). Raises `ValueError` with all violations if data fails.
 - Validation is **strict on write, lenient on read**: `read_table()` returns schema violations as warnings but never rejects data. `save_table()` refuses to write data that violates the schema.
 - Referential Integrity: Cross-module Foreign Keys are treated as structural text pointers. The application resolves these references at runtime in memory without enforcing physical lock constraints on the storage layer.
+
+## 4. ADR-002 Alignment (Identifier Strategy, Naming, Saga)
+
+The table model is designed to express the three architectural pillars of
+the insurance/pension platform (ADR-002) and the naming conventions
+agreed alongside it.
+
+### 4.1 Identifier strategy
+
+A table MAY declare an `identifiers` block with three optional keys:
+
+- `internal_id` — scalar, the name of the single internal `NUMBER`
+  column (typically the primary key). The expected column name is
+  `<TABLE>_ID`. Saving a table that declares `internal_id` but
+  whose name does not match the convention, or whose column is not
+  in `primary_key`, is rejected.
+- `public_id` — scalar, the name of the single public UUID column.
+  Expected name `<TABLE>_UUID`. Required to be covered by an index
+  (not necessarily unique).
+- `business_key` — object `{semantic_name: column_name}`. A table
+  may declare zero, one, or many business keys (e.g. `POLICIES`
+  declares both `policy -> POLICY_NUMBER` and `certificate ->
+  CERTIFICATE_NUMBER`). Required to be covered by a unique
+  composite index whose column list, in order, exactly matches the
+  union of the values.
+
+A column may carry a `role` of `internal_id`, `public_id`, or
+`business_key` to make the convention machine-readable. Columns
+without a `role` are ordinary data columns. Audit-related columns
+(e.g. `OPERATION_ID_ALTA`) are ordinary data columns without a
+role.
+
+### 4.2 Naming and language
+
+All table and column names are in English, ASCII, and match
+`^[A-Z0-9_]+$`. Operative table names are plural (`ENTITIES`,
+`POLICIES`, `POLICY_PARTICIPANTS`); catalog / lookup table names
+carry the `CAT_`, `LKP_`, or `LUT_` prefix and are singular
+(`CAT_COUNTRY`, `LKP_CHANNEL`). Word count is bounded
+(tables 1-2 after the catalog prefix, columns 1-3). All rules
+are strict-on-write; existing workspaces that do not opt in are
+not migrated and still load lenient-on-read.
+
+### 4.3 Foreign-key routing
+
+Cross-module foreign keys declare the columns on the target they
+point to via `target_columns`. `core.identifier_routing
+.resolve_fk_target_column(target_table, declared_target_columns)`
+prefers a column that matches the target's `public_id`, then any
+`business_key`, then the first declared column. The resolved
+column and the matched identifier kind are exposed on
+`RelationEdge` and rendered in the relations view as
+`-> public_id ENTITIES_UUID` style annotations.
+
+### 4.4 Operation-id propagation (saga traceability)
+
+The HTTP header used to propagate the operation id is recorded in
+an `operation_id` block on `systems.json` (workspace default) and
+overridden per system in `metadata.json`. The block records
+`propagation_header` (default `X-Operation-Id`) and `required`
+(default `false`). Tables inherit the policy and never carry it
+on their own metadata. Rollback is a separate architectural
+mechanism out of scope for the metadata model.

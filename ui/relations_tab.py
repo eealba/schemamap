@@ -388,7 +388,7 @@ class RelationsTab(ttk.Frame):
                 font=("TkDefaultFont", 8, "italic"), fill=_MUTED_COLOR,
             )
             body_start += _LINE_H
-        # relation legend (FK constraint names) inside the box body
+        # relation legend (FK constraint names + identifier kind) inside the box body
         yy = y + body_start
         for e in node["edges"]:
             name = e.constraint_name or "FK"
@@ -399,6 +399,18 @@ class RelationsTab(ttk.Frame):
                 font=("TkDefaultFont", 8, "bold"), fill=_TEXT_COLOR,
             )
             yy += _LINE_H
+            # ADR-002: show the identifier kind + resolved column for this FK edge
+            kind = getattr(e, "matched_identifier_kind", None)
+            resolved = getattr(e, "resolved_target_column", None)
+            if kind and resolved:
+                label = "-> {} {}".format(kind, resolved)
+                if len(label) > 30:
+                    label = label[:27] + "…"
+                self._canvas.create_text(
+                    x + w // 2, yy, text=label,
+                    font=("TkDefaultFont", 7, "italic"), fill=_MUTED_COLOR,
+                )
+                yy += _LINE_H
 
     def _draw_muted_note(self, cx: int, cy: int, text: str) -> None:
         self._canvas.create_text(

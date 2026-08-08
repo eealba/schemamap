@@ -1,0 +1,8 @@
+{
+  "system_id": "insurance_system",
+  "description": "Insurance system workspace",
+  "operation_id": {
+    "propagation_header": "X-Operacion-Seguro",
+    "required": true
+  }
+}

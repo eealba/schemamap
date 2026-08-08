@@ -1,0 +1,17 @@
+{
+  "systems": [
+    {
+      "system_id": "insurance_system",
+      "system_name": "Insurance System",
+      "operation_id": {
+        "propagation_header": "X-Operation-Id",
+        "required": false
+      },
+      "modules": [
+        {"module_id": "mod_entities", "module_name": "Entities"},
+        {"module_id": "mod_policies", "module_name": "Policies"},
+        {"module_id": "mod_catalogs", "module_name": "Catalogs"}
+      ]
+    }
+  ]
+}

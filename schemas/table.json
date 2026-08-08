@@ -10,6 +10,18 @@
     "kingdom": { "type": "integer", "enum": [1, 2, 3] },
     "system_id": { "type": "string" },
     "module_id": { "type": "string" },
+    "identifiers": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "internal_id": { "type": "string" },
+        "public_id": { "type": "string" },
+        "business_key": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    },
     "columns": {
       "type": "array",
       "items": {
@@ -24,6 +36,10 @@
           },
           "nullable": { "type": "boolean" },
           "is_hidden": { "type": "boolean" },
+          "role": {
+            "type": "string",
+            "enum": ["internal_id", "public_id", "business_key"]
+          },
           "is_autoincrement": { "type": "boolean" },
           "is_app_sequence": { "type": "boolean" },
           "sequence_format": { "type": "string" },
