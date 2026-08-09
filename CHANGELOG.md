@@ -5,6 +5,16 @@ All notable changes to SchemaMap are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.10.0] - 2026-08-09
+
+### Added
+- New column types `UUID` and `VIRTUAL`. `VIRTUAL` columns carry an
+  opaque SQL `expression` (e.g. `CASE WHEN ... END`) that is stored
+  verbatim and emitted for downstream generators; the tool never
+  parses or executes it. Virtual columns require a non-empty
+  `expression`; other types must not carry one. The column editor
+  shows a multiline expression input only when `VIRTUAL` is selected.
+
 ## [0.9.0] - 2026-08-08
 
 ### Changed
