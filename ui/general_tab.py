@@ -8,7 +8,7 @@ from core.workspace import Workspace, KINGDOM_LABELS, UNCLASSIFIED_LABEL
 
 
 _PADDING = 4
-_TYPES = ["CHAR", "VARCHAR2", "NUMBER", "DATE", "TIMESTAMP", "CLOB", "BLOB", "BOOLEAN"]
+_TYPES = ["CHAR", "VARCHAR2", "NUMBER", "DATE", "TIMESTAMP", "CLOB", "BLOB", "BOOLEAN", "UUID", "VIRTUAL"]
 
 _KINGDOM_OPTIONS: list = [(UNCLASSIFIED_LABEL, None)]
 _KINGDOM_OPTIONS.extend((label, k) for k, label in KINGDOM_LABELS.items())

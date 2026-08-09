@@ -11,6 +11,7 @@ _TYPES = [
     "NUMBER", "INTEGER",
     "DATE", "TIMESTAMP", "TIMESTAMP WITH TIME ZONE",
     "CLOB", "BLOB", "BOOLEAN",
+    "UUID", "VIRTUAL",
 ]
 
 _TIMEZONES = ["UTC", "LOCAL"]
@@ -126,6 +127,14 @@ class ColumnEditor(tk.Toplevel):
         self._scale_entry.grid(row=r, column=1, sticky=tk.W, pady=2)
         r += 1
 
+        # Expression (VIRTUAL only)
+        ttk.Label(frame, text="Expression:").grid(row=r, column=0, sticky=tk.NW, pady=2)
+        self._expr_text = tk.Text(frame, height=4, wrap=tk.WORD, width=40)
+        self._expr_text.grid(row=r, column=1, sticky=(tk.W, tk.E), pady=2)
+        ttk.Label(frame, text='e.g. CASE WHEN entity_type_code = \'LEGAL\' THEN legal_name ELSE ... END',
+                  foreground="gray", wraplength=400, justify=tk.LEFT).grid(row=r+1, column=1, sticky=tk.W)
+        r += 2
+
         # Default value
         ttk.Label(frame, text="Default value:").grid(row=r, column=0, sticky=tk.W, pady=2)
         self._defval_var = tk.StringVar()
@@ -165,6 +174,8 @@ class ColumnEditor(tk.Toplevel):
         self._precision_var.set(str(col.precision) if col.precision is not None else "")
         self._scale_var.set(str(col.scale) if col.scale is not None else "")
         self._defval_var.set(col.default_value or "")
+        self._expr_text.delete("1.0", tk.END)
+        self._expr_text.insert("1.0", col.expression or "")
 
     def _on_type(self, _: Any = None) -> None:
         t = self._type_var.get()
@@ -172,12 +183,14 @@ class ColumnEditor(tk.Toplevel):
         is_number  = t == "NUMBER"
         is_integer = t in ("NUMBER", "INTEGER")
         is_tstz    = t == "TIMESTAMP WITH TIME ZONE"
+        is_virtual = t == "VIRTUAL"
 
         self._set_state(self._length_entry,    tk.NORMAL if is_text    else tk.DISABLED)
         self._set_state(self._precision_entry, tk.NORMAL if is_number  else tk.DISABLED)
         self._set_state(self._scale_entry,     tk.NORMAL if is_number  else tk.DISABLED)
         self._set_state(self._autoinc_cb,      tk.NORMAL if is_integer else tk.DISABLED)
         self._set_state(self._tz_cb,           tk.NORMAL if is_tstz    else tk.DISABLED)
+        self._set_state(self._expr_text,       tk.NORMAL if is_virtual else tk.DISABLED)
 
         # auto-set UTC when TIMESTAMP WITH TIME ZONE selected
         if is_tstz and not self._tz_var.get():
@@ -235,9 +248,11 @@ class ColumnEditor(tk.Toplevel):
             return
 
         is_tstz = col_type == "TIMESTAMP WITH TIME ZONE"
+        is_virtual = col_type == "VIRTUAL"
         is_appseq = self._appseq_var.get()
         check_raw = self._check_var.get().strip()
         defval_raw = self._defval_var.get().strip()
+        expr_raw = self._expr_text.get("1.0", tk.END).strip() if is_virtual else ""
 
         col = ColumnDef(
             name=name,
@@ -254,6 +269,7 @@ class ColumnEditor(tk.Toplevel):
             unique_constraint=self._unique_var.get(),
             check_constraint=check_raw or None,
             default_value=defval_raw or None,
+            expression=expr_raw or None,
         )
 
         if self._edit_index is not None and 0 <= self._edit_index < len(self._td.columns):

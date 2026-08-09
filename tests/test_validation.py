@@ -1,5 +1,6 @@
 import unittest
-from core.validation import validate_table, validate_queries, validate_systems
+from core.validation import validate_table, validate_table_rules, validate_queries, validate_systems
+from core.models import ColumnDef
 
 
 class TestValidateTable(unittest.TestCase):
@@ -48,11 +49,34 @@ class TestValidateTable(unittest.TestCase):
         self.assertTrue(any("INVALID" in e for e in errors))
 
     def test_valid_column_types(self):
-        for t in ("CHAR", "VARCHAR2", "NUMBER", "DATE", "TIMESTAMP", "CLOB", "BLOB", "BOOLEAN"):
+        for t in ("CHAR", "VARCHAR2", "NUMBER", "DATE", "TIMESTAMP", "CLOB", "BLOB", "BOOLEAN", "UUID"):
             data = dict(self.valid_table)
             data["columns"] = [{"name": "X", "type": t, "nullable": False, "is_hidden": False}]
             errors = validate_table(data)
             self.assertEqual(errors, [], "type {} should be valid".format(t))
+        data = dict(self.valid_table)
+        data["columns"] = [{"name": "X", "type": "VIRTUAL", "nullable": False, "is_hidden": False, "expression": "CASE WHEN 1=1 THEN 'a' ELSE 'b' END"}]
+        errors = validate_table(data)
+        self.assertEqual(errors, [], "type VIRTUAL with expression should be valid")
+
+    def test_virtual_column_requires_expression(self):
+        cases = [
+            {"name": "X", "type": "VIRTUAL", "nullable": False, "is_hidden": False},
+            {"name": "X", "type": "VIRTUAL", "nullable": False, "is_hidden": False, "expression": ""},
+            {"name": "X", "type": "VIRTUAL", "nullable": False, "is_hidden": False, "expression": "   "},
+        ]
+        for col in cases:
+            data = dict(self.valid_table)
+            data["columns"] = [col]
+            errors = validate_table_rules(data)
+            self.assertTrue(any("VIRTUAL" in e and "expression" in e for e in errors),
+                            "expected expression error for {!r}".format(col))
+
+    def test_expression_rejected_on_non_virtual_column(self):
+        data = dict(self.valid_table)
+        data["columns"] = [{"name": "X", "type": "VARCHAR2", "nullable": False, "is_hidden": False, "expression": "CASE WHEN 1=1 THEN 'a' END"}]
+        errors = validate_table_rules(data)
+        self.assertTrue(any("expression" in e for e in errors))
 
     def test_incomplete_foreign_key(self):
         data = dict(self.valid_table)
@@ -158,6 +182,23 @@ class TestValidateTable(unittest.TestCase):
         }]
         errors = validate_table(data)
         self.assertTrue(any("unexpected" in e for e in errors))
+
+
+class TestColumnDefRoundTrip(unittest.TestCase):
+
+    def test_virtual_column_expression_round_trip(self):
+        expr = "CASE WHEN entity_type_code = 'LEGAL' THEN legal_name ELSE TRIM(NVL2(name, name || ' ', '') || NVL2(first_surname, first_surname || ' ', '') || NVL(second_surname, '')) END"
+        col = ColumnDef(name="FULL_NAME", col_type="VIRTUAL", nullable=False, is_hidden=False, expression=expr)
+        d = col.to_dict()
+        self.assertEqual(d["type"], "VIRTUAL")
+        self.assertEqual(d["expression"], expr)
+        back = ColumnDef.from_dict(d)
+        self.assertEqual(back.col_type, "VIRTUAL")
+        self.assertEqual(back.expression, expr)
+
+    def test_non_virtual_column_has_no_expression_in_dict(self):
+        col = ColumnDef(name="ID", col_type="NUMBER", nullable=False, is_hidden=False, expression=None)
+        self.assertNotIn("expression", col.to_dict())
 
 
 class TestValidateQueries(unittest.TestCase):

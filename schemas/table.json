@@ -32,7 +32,7 @@
           "name": { "type": "string" },
           "type": {
             "type": "string",
-            "enum": ["CHAR", "VARCHAR2", "NUMBER", "INTEGER", "DATE", "TIMESTAMP", "TIMESTAMP WITH TIME ZONE", "CLOB", "BLOB", "BOOLEAN"]
+            "enum": ["CHAR", "VARCHAR2", "NUMBER", "INTEGER", "DATE", "TIMESTAMP", "TIMESTAMP WITH TIME ZONE", "CLOB", "BLOB", "BOOLEAN", "UUID", "VIRTUAL"]
           },
           "nullable": { "type": "boolean" },
           "is_hidden": { "type": "boolean" },
@@ -47,6 +47,7 @@
           "unique_constraint": { "type": "boolean" },
           "check_constraint": { "type": "string" },
           "default_value": { "type": "string" },
+          "expression": { "type": "string" },
           "length": { "type": "integer", "minimum": 0 },
           "precision": { "type": "integer", "minimum": 0 },
           "scale": { "type": "integer", "minimum": 0 }

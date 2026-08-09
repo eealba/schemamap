@@ -304,4 +304,21 @@ def validate_table_rules(data: dict) -> List[str]:
                     "business_key columns {} must be covered by a unique index in that order".format(expected_cols)
                 )
 
+    # Virtual columns: VIRTUAL requires a non-empty expression; other
+    # column types must not carry one.
+    for col_name, col in columns.items():
+        col_type = col.get("type")
+        expr = col.get("expression")
+        if col_type == "VIRTUAL":
+            if expr is None or not str(expr).strip():
+                errors.append(
+                    "column '{}' has type VIRTUAL and requires a non-empty 'expression'".format(col_name)
+                )
+        elif expr is not None:
+            errors.append(
+                "column '{}' of type '{}' must not carry an 'expression'; only VIRTUAL columns support it".format(
+                    col_name, col_type
+                )
+            )
+
     return errors

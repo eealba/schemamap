@@ -67,6 +67,7 @@ class ColumnDef:
     unique_constraint: bool = False
     check_constraint: Optional[str] = None
     default_value: Optional[str] = None
+    expression: Optional[str] = None  # only for VIRTUAL columns; opaque SQL text
     role: Optional[str] = None  # one of internal_id | public_id | business_key, or None
 
     @staticmethod
@@ -93,6 +94,7 @@ class ColumnDef:
             unique_constraint=d.get("unique_constraint", False),
             check_constraint=d.get("check_constraint"),
             default_value=d.get("default_value"),
+            expression=d.get("expression"),
             role=role,
         )
 
@@ -123,6 +125,8 @@ class ColumnDef:
             d["check_constraint"] = self.check_constraint
         if self.default_value is not None:
             d["default_value"] = self.default_value
+        if self.expression is not None:
+            d["expression"] = self.expression
         if self.role is not None:
             d["role"] = self.role
         return d

@@ -55,10 +55,11 @@ Required structure:
 - `module_id` — string, pattern `^[a-z0-9_]+$`
 - `columns` — array of objects:
   - `name` — string, pattern `^[A-Z0-9_]+$`
-  - `type` — enum: `CHAR`, `VARCHAR2`, `NUMBER`, `DATE`, `TIMESTAMP`, `CLOB`, `BLOB`, `BOOLEAN`
+  - `type` — enum: `CHAR`, `VARCHAR2`, `NUMBER`, `INTEGER`, `DATE`, `TIMESTAMP`, `TIMESTAMP WITH TIME ZONE`, `CLOB`, `BLOB`, `BOOLEAN`, `UUID`, `VIRTUAL`
   - `nullable` — boolean
   - `is_hidden` — boolean
   - Optional: `length`, `precision`, `scale` — integer ≥ 0
+  - Optional: `expression` — string, SQL expression; only allowed on `VIRTUAL` columns and required for them
 - `primary_key` — array of strings
 - `foreign_keys` — array of objects:
   - `constraint_name` — string
