@@ -87,57 +87,29 @@ exactly one column carries the `internal_id` role.
 - **WHEN** a table has no column with `role: "internal_id"`
 - **THEN** the `primary_key` array is not required to contain any specific column and no validation error is raised
 
-### Requirement: Public ID requires a non-unique index
-A table that declares a `public_id` SHALL have at least one
-index whose column list includes the `public_id` column. The
-index SHALL NOT be required to be unique. Saving a table whose
-declared `public_id` is not covered by any index SHALL be
-rejected by validation.
+### Requirement: Index coverage of public_id / business_key is not forced
+The system SHALL NOT require a declared `public_id` or `business_key`
+to be covered by an index or by a unique constraint. Creating the
+backing index or unique constraint is a workspace decision made when
+the user sees it necessary. Validation SHALL accept tables whose
+`public_id` or `business_key` columns have no index / constraint
+coverage, and SHALL continue to accept them when such coverage exists.
 
-#### Scenario: Public ID covered by an index
-- **WHEN** a table declares `"public_id": "ENTITIES_UUID"` and has an index whose column list includes `ENTITIES_UUID`
+#### Scenario: public_id without index accepted
+- **WHEN** a table declares `"public_id": "ENTITIES_UUID"` and no index or unique constraint covers that column
 - **THEN** the save is accepted
 
-#### Scenario: Public ID without an index rejected
-- **WHEN** a table declares `"public_id": "ENTITIES_UUID"` and no index covers that column
-- **THEN** the save is rejected by validation
-
-#### Scenario: Unique index on public ID is accepted
-- **WHEN** a table declares `"public_id": "ENTITIES_UUID"` and has a unique index on `ENTITIES_UUID`
-- **THEN** the save is accepted (uniqueness is allowed but not required)
-
-#### Scenario: No public_id declared
-- **WHEN** a table does not declare a `public_id`
-- **THEN** no public-id index is required and no validation error is raised
-
-### Requirement: Business keys require a unique composite index
-A table that declares one or more `business_key` columns SHALL
-have a unique index whose column list — in the same order —
-exactly matches the union of all values of the
-`identifiers.business_key` object (semantic names ignored, only
-column names matter). Saving a table whose business-key
-columns are not covered by such an index SHALL be rejected by
-validation.
-
-#### Scenario: Single business key covered by unique index
-- **WHEN** a table declares `"business_key": {"country": "COUNTRY_CODE"}` and has a unique index whose single column is `COUNTRY_CODE`
+#### Scenario: public_id with index accepted
+- **WHEN** a table declares `"public_id": "ENTITIES_UUID"` and an index (unique or not) covers that column
 - **THEN** the save is accepted
 
-#### Scenario: Multiple business keys covered by unique composite index
+#### Scenario: business_key without unique index accepted
+- **WHEN** a table declares `"business_key": {"country": "COUNTRY_CODE"}` and has no unique index on `COUNTRY_CODE`
+- **THEN** the save is accepted; the user decides whether a unique index is needed
+
+#### Scenario: business_key with unique index accepted
 - **WHEN** a table declares `"business_key": {"policy": "POLICY_NUMBER", "certificate": "CERTIFICATE_NUMBER"}` and has a unique index whose columns, in order, are `POLICY_NUMBER` then `CERTIFICATE_NUMBER`
 - **THEN** the save is accepted
-
-#### Scenario: Business key without unique index rejected
-- **WHEN** a table declares `"business_key": {"country": "COUNTRY_CODE"}` and has no unique index on `COUNTRY_CODE` (only a non-unique one or none)
-- **THEN** the save is rejected by validation
-
-#### Scenario: Index order mismatch rejected
-- **WHEN** a table declares two business keys and has a unique index whose columns are in a different order than the declaration
-- **THEN** the save is rejected by validation
-
-#### Scenario: No business_key declared
-- **WHEN** a table does not declare a `business_key`
-- **THEN** no unique business-key index is required and no validation error is raised
 
 ### Requirement: Core provides identifier routing for foreign keys
 The core workspace SHALL provide a pure function

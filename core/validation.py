@@ -251,28 +251,6 @@ def _columns_index(data: dict) -> Dict[str, dict]:
     return {c["name"]: c for c in data.get("columns", []) if isinstance(c, dict) and c.get("name")}
 
 
-def _index_column_lists(data: dict) -> List[List[str]]:
-    """Return each index's column list in declaration order."""
-    out: List[List[str]] = []
-    for idx in data.get("indexes", []):
-        if not isinstance(idx, dict):
-            continue
-        cols = []
-        for entry in idx.get("columns", []):
-            if isinstance(entry, dict):
-                cn = entry.get("column_name")
-            else:
-                cn = entry
-            if cn:
-                cols.append(str(cn))
-        out.append(cols)
-    return out
-
-
-def _index_column_sets(data: dict) -> List[set]:
-    return [set(cols) for cols in _index_column_lists(data)]
-
-
 def validate_table_rules(data: dict) -> List[str]:
     """Strict-on-write rules for the identifier model. Always returns a
     list of human-readable error messages; empty list means the table
@@ -281,10 +259,11 @@ def validate_table_rules(data: dict) -> List[str]:
     SchemaMap is agnostic to case, plural form, and naming convention.
     This function enforces only the **structural invariants of the
     identifier model**: the identifiers block is well-formed, the
-    column role is one of the three allowed values, the internal_id
-    column is in the primary key, the public_id is covered by an
-    index, and the business_key is covered by a unique index. All
-    case, plural, and naming checks are workspace concerns.
+    column role is one of the three allowed values, and the
+    internal_id column is in the primary key. Coverage of
+    public_id / business_key by indexes or constraints is NOT forced;
+    the workspace decides when an index or unique constraint is needed.
+    All case, plural, and naming checks are workspace concerns.
     """
     errors: List[str] = []
 
@@ -348,30 +327,6 @@ def validate_table_rules(data: dict) -> List[str]:
             errors.append(
                 "column '{}' has role internal_id but is not in primary_key".format(col_name)
             )
-
-    # public_id must be covered by an index (not necessarily unique).
-    if isinstance(identifiers, dict):
-        public_id = identifiers.get("public_id")
-        if public_id:
-            covered = any(public_id in cols for cols in _index_column_sets(data))
-            if not covered:
-                errors.append(
-                    "public_id column '{}' must be covered by an index".format(public_id)
-                )
-
-        # business_key must be covered by a unique index in declaration order.
-        bk = identifiers.get("business_key")
-        if isinstance(bk, dict) and bk:
-            expected_cols = [str(v) for v in bk.values() if v]
-            idx_lists = _index_column_lists(data)
-            unique_lists = [
-                cols for cols, idx in zip(idx_lists, data.get("indexes", []))
-                if isinstance(idx, dict) and idx.get("is_unique")
-            ]
-            if not any(cols == expected_cols for cols in unique_lists):
-                errors.append(
-                    "business_key columns {} must be covered by a unique index in that order".format(expected_cols)
-                )
 
     # Virtual columns: VIRTUAL requires a non-empty expression; other
     # column types must not carry one.

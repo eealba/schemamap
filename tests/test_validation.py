@@ -183,6 +183,34 @@ class TestValidateTable(unittest.TestCase):
         errors = validate_table(data)
         self.assertTrue(any("unexpected" in e for e in errors))
 
+    def _with_identifiers(self, identifiers, columns=None, indexes=None):
+        data = dict(self.valid_table)
+        data["columns"] = columns or [
+            {"name": "ID", "type": "NUMBER", "nullable": False, "is_hidden": False, "role": "internal_id"},
+            {"name": "CUST_UUID", "type": "VARCHAR2", "nullable": False, "is_hidden": False, "role": "public_id"},
+            {"name": "CUST_CODE", "type": "VARCHAR2", "nullable": False, "is_hidden": False, "role": "business_key"},
+        ]
+        data["primary_key"] = ["ID"]
+        data["identifiers"] = identifiers
+        data["indexes"] = indexes or []
+        return data
+
+    def test_public_id_and_business_key_need_no_index(self):
+        # Index / unique-constraint coverage of public_id and
+        # business_key is not forced; the workspace decides.
+        data = self._with_identifiers({
+            "internal_id": "ID",
+            "public_id": "CUST_UUID",
+            "business_key": {"code": "CUST_CODE"},
+        })
+        self.assertEqual(validate_table_rules(data), [])
+
+    def test_internal_id_must_be_in_primary_key(self):
+        data = self._with_identifiers({"internal_id": "ID", "public_id": "CUST_UUID"})
+        data["primary_key"] = ["CUST_CODE"]
+        errors = validate_table_rules(data)
+        self.assertTrue(any("internal_id" in e and "primary_key" in e for e in errors))
+
 
 class TestColumnDefRoundTrip(unittest.TestCase):
 
