@@ -280,14 +280,22 @@ def validate_table_rules(data: dict) -> List[str]:
                 "column '{}' has role internal_id but is not in primary_key".format(col_name)
             )
 
-    # public_id must be covered by an index (not necessarily unique).
+    # public_id must be covered by an index OR by a column-level UNIQUE
+    # constraint (a unique constraint implies a backing unique index, so
+    # no separate index entry is required).
     if isinstance(identifiers, dict):
         public_id = identifiers.get("public_id")
         if public_id:
-            covered = any(public_id in cols for cols in _index_column_sets(data))
+            public_col = columns.get(public_id)
+            unique_constraint = bool(
+                public_col and public_col.get("unique_constraint")
+            )
+            covered = unique_constraint or any(
+                public_id in cols for cols in _index_column_sets(data)
+            )
             if not covered:
                 errors.append(
-                    "public_id column '{}' must be covered by an index".format(public_id)
+                    "public_id column '{}' must be covered by a unique constraint or an index".format(public_id)
                 )
 
         # business_key must be covered by a unique index in declaration order.

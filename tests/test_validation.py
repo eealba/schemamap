@@ -183,6 +183,38 @@ class TestValidateTable(unittest.TestCase):
         errors = validate_table(data)
         self.assertTrue(any("unexpected" in e for e in errors))
 
+    def _with_identifiers(self, identifiers, columns=None, indexes=None):
+        data = dict(self.valid_table)
+        data["columns"] = columns or [
+            {"name": "ID", "type": "NUMBER", "nullable": False, "is_hidden": False},
+            {"name": "CUST_UUID", "type": "VARCHAR2", "nullable": False, "is_hidden": False, "role": "public_id"},
+        ]
+        data["primary_key"] = ["ID"]
+        data["identifiers"] = identifiers
+        data["indexes"] = indexes or []
+        return data
+
+    def test_public_id_covered_by_index(self):
+        data = self._with_identifiers(
+            {"internal_id": "ID", "public_id": "CUST_UUID"},
+            indexes=[{
+                "index_name": "IX_CUST_UUID",
+                "is_unique": False,
+                "columns": [{"column_name": "CUST_UUID", "order": "ASC"}],
+            }],
+        )
+        self.assertEqual(validate_table_rules(data), [])
+
+    def test_public_id_covered_by_unique_constraint_without_index(self):
+        data = self._with_identifiers({"internal_id": "ID", "public_id": "CUST_UUID"})
+        data["columns"][1]["unique_constraint"] = True
+        self.assertEqual(validate_table_rules(data), [])
+
+    def test_public_id_uncovered_rejected(self):
+        data = self._with_identifiers({"internal_id": "ID", "public_id": "CUST_UUID"})
+        errors = validate_table_rules(data)
+        self.assertTrue(any("public_id" in e and "unique constraint or an index" in e for e in errors))
+
 
 class TestColumnDefRoundTrip(unittest.TestCase):
 
