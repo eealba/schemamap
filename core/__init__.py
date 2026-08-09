@@ -1,4 +1,4 @@
-__version__ = "0.10.0"
+__version__ = "1.0.0"
 
 from core.fk_naming import (
     generate_fk_constraint_name,

@@ -1,7 +1,7 @@
 import tkinter as tk
 from tkinter import ttk
 
-from core.workspace import Workspace, is_lookup_table_name
+from core.workspace import Workspace
 from ui.columns_tab import ColumnsTab
 from ui.general_tab import GeneralTab
 from ui.keys_tab import KeysTab
@@ -135,11 +135,7 @@ class DetailPanel(ttk.Frame):
         self._keys_tab.show_table(sys_id, mod_id, table_name)
         self._relations_tab.show_table(sys_id, mod_id, table_name)
         self._values_tab.show_table(sys_id, mod_id, table_name)
-        is_lookup = is_lookup_table_name(table_name)
         tabs = list(self._table_only_tabs)
-        if not is_lookup:
-            tabs = [t for t in tabs if t is not self._values_tab]
-            self._values_tab.clear()
         self._show_tabs(*tabs)
         # Preserve the previously active tab across table changes so the user
         # doesn't lose the Relations view when selecting a different table.
