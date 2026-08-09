@@ -1,0 +1,25 @@
+{
+  "table_name": "cat_country",
+  "description": "Catalog of countries (singular CAT_ name, PK is the code)",
+  "system_id": "insurance_system",
+  "module_id": "mod_catalogs",
+  "kingdom": 3,
+  "identifiers": {
+    "internal_id": "country_code",
+    "business_key": {
+      "code": "country_code"
+    }
+  },
+  "columns": [
+    {"name": "country_code", "type": "VARCHAR2", "length": 3, "nullable": false, "is_hidden": false, "role": "business_key"},
+    {"name": "description_en", "type": "VARCHAR2", "length": 60, "nullable": false, "is_hidden": false},
+    {"name": "description_es", "type": "VARCHAR2", "length": 60, "nullable": false, "is_hidden": false},
+    {"name": "description_pt", "type": "VARCHAR2", "length": 60, "nullable": false, "is_hidden": false},
+    {"name": "is_active", "type": "BOOLEAN", "nullable": false, "is_hidden": false, "default_value": "true"}
+  ],
+  "primary_key": ["country_code"],
+  "foreign_keys": [],
+  "indexes": [
+    {"index_name": "ix_cat_country_01", "is_unique": true, "columns": [{"column_name": "country_code", "order": "ASC"}]}
+  ]
+}

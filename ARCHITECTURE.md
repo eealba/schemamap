@@ -121,16 +121,16 @@ without a `role` are ordinary data columns. Audit-related columns
 (e.g. `OPERATION_ID_ALTA`) are ordinary data columns without a
 role.
 
-### 4.2 Naming and language
+### 4.2 Naming and language (workspace concern)
 
-All table and column names are in English, ASCII, and match
-`^[A-Z0-9_]+$`. Operative table names are plural (`ENTITIES`,
-`POLICIES`, `POLICY_PARTICIPANTS`); catalog / lookup table names
-carry the `CAT_`, `LKP_`, or `LUT_` prefix and are singular
-(`CAT_COUNTRY`, `LKP_CHANNEL`). Word count is bounded
-(tables 1-2 after the catalog prefix, columns 1-3). All rules
-are strict-on-write; existing workspaces that do not opt in are
-not migrated and still load lenient-on-read.
+SchemaMap is **agnostic** to case, plural form, and naming
+convention. The tool accepts any non-empty string for table
+and column names. Case (English / Spanish / mixed), plural /
+singular, word count, and naming pattern are all workspace
+concerns and live in the workspace's own convention document
+(e.g. `CONVENCIONES_NOMENCLATURA.md`). The tool enforces only
+the structural invariants of the identifier model (see §4.1
+and the `identifier-strategy` spec).
 
 ### 4.3 Foreign-key routing
 

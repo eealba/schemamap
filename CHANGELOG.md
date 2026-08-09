@@ -5,6 +5,26 @@ All notable changes to SchemaMap are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.0] - 2026-08-08
+
+### Changed
+- **SchemaMap is now case-agnostic and plural-agnostic.** The
+  strict-on-write rules that required English + ASCII uppercase
+  (`^[A-Z0-9_]+$`), operative plural / catalog singular, and
+  a word-count limit (tables ≤2 words, columns ≤3) are
+  removed. SchemaMap is a tool; the case, plural form, and
+  naming convention are workspace concerns and live in the
+  workspace's own convention document. The tool still enforces
+  the **structural invariants of the identifier model**: the
+  `identifiers` block is well-formed, the column `role` is one
+  of the three allowed values, `internal_id` is in the primary
+  key, `public_id` is covered by an index, and `business_key`
+  is covered by a unique index.
+- The `openspec/specs/identifier-strategy/spec.md` is updated
+  to reflect the agnostic behaviour. The 4 convention
+  requirements (case, plural, word count, naming) are
+  removed; the 5 invariant requirements stay.
+
 ## [0.8.0] - 2026-08-08
 
 ### Added

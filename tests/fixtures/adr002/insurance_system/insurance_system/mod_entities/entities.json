@@ -1,0 +1,25 @@
+{
+  "table_name": "entities",
+  "description": "Canonical party / entity table per ADR-002",
+  "system_id": "insurance_system",
+  "module_id": "mod_entities",
+  "kingdom": 1,
+  "identifiers": {
+    "internal_id": "entity_id",
+    "public_id": "entity_uuid",
+    "business_key": {
+      "entity": "entity_code"
+    }
+  },
+  "columns": [
+    {"name": "entity_id", "type": "NUMBER", "nullable": false, "is_hidden": false, "is_autoincrement": true, "role": "internal_id"},
+    {"name": "entity_uuid", "type": "VARCHAR2", "length": 36, "nullable": false, "is_hidden": false, "role": "public_id"},
+    {"name": "entity_code", "type": "VARCHAR2", "length": 20, "nullable": false, "is_hidden": false, "role": "business_key"}
+  ],
+  "primary_key": ["entity_id"],
+  "foreign_keys": [],
+  "indexes": [
+    {"index_name": "ix_entities_01", "is_unique": false, "columns": [{"column_name": "entity_uuid", "order": "ASC"}]},
+    {"index_name": "ix_entities_02", "is_unique": true, "columns": [{"column_name": "entity_code", "order": "ASC"}]}
+  ]
+}

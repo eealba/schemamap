@@ -3,85 +3,6 @@
 ## Purpose
 TBD - created by archiving change adr-002-architecture-alignment. Update Purpose after archive.
 ## Requirements
-### Requirement: Tables and columns are named in English
-Tables and columns SHALL be named in English. All table names and column names stored in SchemaMap JSON files SHALL be in English and SHALL match the pattern `^[A-Z0-9_]+$`
-SHALL be in English and SHALL match the pattern `^[A-Z0-9_]+$`.
-Saving a table whose `table_name` or any column `name` contains
-non-ASCII characters, lower-case letters, or characters outside
-that pattern SHALL be rejected by validation. Pre-existing files
-that violate the rule still load (lenient-on-read) but their
-siblings MUST be migrated before they can be re-saved.
-
-#### Scenario: English table name accepted
-- **WHEN** a table is saved with `"table_name": "ENTITIES"`
-- **THEN** the save is accepted
-
-#### Scenario: Non-English table name rejected
-- **WHEN** a table is saved with `"table_name": "ENTIDADES"`
-- **THEN** the save is rejected by validation
-
-#### Scenario: English column name accepted
-- **WHEN** a column is saved with `"name": "ENTITY_ID"`
-- **THEN** the save is accepted
-
-#### Scenario: Non-English column name rejected
-- **WHEN** a column is saved with `"name": "ID_ENTIDAD"`
-- **THEN** the save is rejected by validation
-
-### Requirement: Operative table names are plural; catalog table names are singular
-Operative table names SHALL be plural. Catalog / lookup table
-names — those whose name starts with `CAT_`, `LKP_`, or `LUT_`
-— SHALL be singular and SHALL keep the catalog prefix. The
-plural / singular check is a coarse heuristic: a name is treated
-as plural if it ends with `S` and is not a known singular catalog
-name; otherwise singular. The system SHALL accept any name that
-satisfies the English + ASCII pattern plus the catalog-prefix
-rule, and SHALL reject operative table names that do not end
-with `S` and are not flagged as catalog.
-
-#### Scenario: Operative table name ends with S
-- **WHEN** a table is saved with `"table_name": "POLICIES"`
-- **THEN** the save is accepted
-
-#### Scenario: Operative table name not ending with S rejected
-- **WHEN** a table is saved with `"table_name": "POLICY"` (no catalog prefix)
-- **THEN** the save is rejected by validation
-
-#### Scenario: Catalog table name is singular with prefix
-- **WHEN** a table is saved with `"table_name": "CAT_COUNTRY"`
-- **THEN** the save is accepted (catalog prefix exempts the plural rule)
-
-#### Scenario: Catalog table name in plural rejected
-- **WHEN** a table is saved with `"table_name": "CAT_COUNTRIES"`
-- **THEN** the save is rejected by validation
-
-### Requirement: Table and column names are bounded by word count
-A table name SHALL have at most two words after stripping any
-catalog prefix (`CAT_`, `LKP_`, `LUT_`). A column name SHALL
-have at most three words. Words are split on `_`. Saving a
-table whose name has more than the allowed number of words
-SHALL be rejected by validation.
-
-#### Scenario: Operative table with one or two words
-- **WHEN** a table is saved with `"table_name": "ENTITIES"` or `"table_name": "POLICY_PARTICIPANTS"`
-- **THEN** the save is accepted
-
-#### Scenario: Operative table with three words rejected
-- **WHEN** a table is saved with `"table_name": "POLICY_PARTICIPANT_ASSIGNMENT"`
-- **THEN** the save is rejected by validation
-
-#### Scenario: Catalog prefix does not count as a word
-- **WHEN** a table is saved with `"table_name": "CAT_COUNTRY"` (one word after `CAT_`)
-- **THEN** the save is accepted
-
-#### Scenario: Column with one to three words
-- **WHEN** a column is saved with `"name": "ENTITY_ID"`, `"name": "POLICY_NUMBER"`, or `"name": "CERTIFICATE_NUMBER"`
-- **THEN** the save is accepted
-
-#### Scenario: Column with four words rejected
-- **WHEN** a column is saved with `"name": "POLICY_HOLDER_ANNUAL_PREMIUM"`
-- **THEN** the save is rejected by validation
-
 ### Requirement: Table metadata declares its identifier strategy
 Table metadata SHALL declare its identifier strategy. A table MAY declare an `identifiers` object inside its isolated JSON file
 JSON file. The object SHALL have three optional keys:
@@ -129,13 +50,7 @@ table's own JSON file (no separate file).
 - **THEN** the save is rejected by validation
 
 ### Requirement: Identifier columns carry a role tag
-Identifier columns SHALL carry a role tag. A column MAY declare a `role` whose value is one of `internal_id`, `public_id`, `business_key`
-`public_id`, `business_key`. Columns without a `role` SHALL be
-treated as ordinary data columns. The role SHALL be optional and
-SHALL NOT change the column's data type or nullability rules.
-The previously proposed `audit_alta` and `audit_ult_mod` roles
-are not part of the model; audit-related columns are ordinary
-data columns without a role.
+A column MAY declare a `role` whose value is one of `internal_id`, `public_id`, `business_key`. Columns without a `role` SHALL be treated as ordinary data columns. The role SHALL be optional and SHALL NOT change the column's data type or nullability rules. Audit-style roles (`audit_alta`, `audit_ult_mod`) SHALL NOT be accepted; audit-related columns are ordinary data columns without a role.
 
 #### Scenario: Column marked as business key
 - **WHEN** a column has `"role": "business_key"`
@@ -171,36 +86,6 @@ exactly one column carries the `internal_id` role.
 #### Scenario: No internal_id declared
 - **WHEN** a table has no column with `role: "internal_id"`
 - **THEN** the `primary_key` array is not required to contain any specific column and no validation error is raised
-
-### Requirement: Identifier columns follow the naming convention
-A column with `role: "internal_id"` SHALL be named
-`<TABLE>_ID` (upper-cased, where `<TABLE>` is the table's
-`table_name`). A column with `role: "public_id"` SHALL be named
-`<TABLE>_UUID`. Columns with `role: "business_key"` SHALL have no
-naming constraint. Saving a table whose internal-id or public-id
-column does not follow the convention SHALL be rejected by
-validation. The check is case-insensitive (the column name and
-the expected name are both upper-cased before comparison).
-
-#### Scenario: Internal ID follows the convention
-- **WHEN** a table named `ENTITIES` has a column `"name": "ENTITIES_ID"` with `"role": "internal_id"`
-- **THEN** the save is accepted
-
-#### Scenario: Internal ID violates the convention rejected
-- **WHEN** a table named `ENTITIES` has a column `"name": "ENT_ID"` with `"role": "internal_id"`
-- **THEN** the save is rejected by validation
-
-#### Scenario: Public ID follows the convention
-- **WHEN** a table named `POLICIES` has a column `"name": "POLICIES_UUID"` with `"role": "public_id"`
-- **THEN** the save is accepted
-
-#### Scenario: Public ID violates the convention rejected
-- **WHEN** a table named `POLICIES` has a column `"name": "UUID_POLICIES"` with `"role": "public_id"`
-- **THEN** the save is rejected by validation
-
-#### Scenario: Business key has no naming constraint
-- **WHEN** a table has a column `"name": "POLICY_NUMBER"` with `"role": "business_key"`
-- **THEN** the save is accepted regardless of the column name
 
 ### Requirement: Public ID requires a non-unique index
 A table that declares a `public_id` SHALL have at least one
@@ -305,4 +190,66 @@ identifier kind was matched (`public_id` or `business_key`).
 #### Scenario: Edge without identifiers block
 - **WHEN** the target table has no `identifiers` block
 - **THEN** the `RelationEdge` includes the resolved column (the first `target_columns` entry) and no identifier kind is reported
+
+### Requirement: SchemaMap is agnostic to case, plural form, and naming convention
+SchemaMap SHALL NOT enforce case, plural form, word-count limits, or naming conventions (e.g. `<TABLE>_ID`) on table or column names. Those are workspace concerns and live in the workspace's own convention document. The only structural invariant SchemaMap enforces on names is that the underlying JSON Schema accepts the value (a non-empty string); the only structural invariant on the identifier model is described in the remaining requirements of this spec.
+
+#### Scenario: Uppercase table name accepted
+- **WHEN** a table is saved with `"table_name": "ENTITIES"`
+- **THEN** the save is accepted
+
+#### Scenario: Lowercase table name accepted
+- **WHEN** a table is saved with `"table_name": "entities"`
+- **THEN** the save is accepted
+
+#### Scenario: Mixed-case table name accepted
+- **WHEN** a table is saved with `"table_name": "Entities"`
+- **THEN** the save is accepted
+
+#### Scenario: Snake-case column name with English suffix accepted
+- **WHEN** a column is saved with `"name": "entity_id"`
+- **THEN** the save is accepted
+
+#### Scenario: Non-English column name accepted (workspace convention)
+- **WHEN** a column is saved with `"name": "id_entidad"`
+- **THEN** the save is accepted (the workspace may add its own rules in `metadata.json` or in an external rules engine; SchemaMap does not block)
+
+#### Scenario: Single-word operative table name accepted
+- **WHEN** a table is saved with `"table_name": "policy"`
+- **THEN** the save is accepted (singular is a valid operative form; SchemaMap does not enforce plural)
+
+#### Scenario: Plural operative table name accepted
+- **WHEN** a table is saved with `"table_name": "policies"`
+- **THEN** the save is accepted
+
+#### Scenario: Catalog table name without prefix accepted
+- **WHEN** a table is saved with `"table_name": "country"`
+- **THEN** the save is accepted (no `cat_` prefix is required; the workspace decides)
+
+#### Scenario: Catalog table name with prefix accepted
+- **WHEN** a table is saved with `"table_name": "cat_country"`
+- **THEN** the save is accepted
+
+#### Scenario: Table name with more than two words accepted
+- **WHEN** a table is saved with `"table_name": "policy_holder_annual_premium_breakdown"`
+- **THEN** the save is accepted (word-count is a workspace convention, not a tool invariant)
+
+### Requirement: Internal ID column is in the primary key
+A column marked with `role: "internal_id"` SHALL appear in the table's `primary_key` array. Saving a table whose `internal_id` column is missing from `primary_key` SHALL be rejected by validation. A table MAY have a composite primary key even when exactly one column carries the `internal_id` role. The internal_id column's NAME is not constrained by the tool: it MAY be `entity_id`, `id_entidad`, or any other string the workspace chooses.
+
+#### Scenario: Internal ID column is in primary_key
+- **WHEN** a table has a column with `"role": "internal_id"`
+- **THEN** that column name is present in the table's `primary_key` array
+
+#### Scenario: Internal ID missing from primary_key rejected
+- **WHEN** a table has a column with `"role": "internal_id"` whose name is not in `primary_key`
+- **THEN** the save is rejected by validation
+
+#### Scenario: No internal_id declared
+- **WHEN** a table has no column with `role: "internal_id"`
+- **THEN** the `primary_key` array is not required to contain any specific column and no validation error is raised
+
+#### Scenario: Internal_id column name is free
+- **WHEN** a table named `entities` has a column `"name": "entity_id"` with `"role": "internal_id"`
+- **THEN** the save is accepted (the tool does not enforce a naming convention on the internal_id column)
 

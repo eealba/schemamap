@@ -1,0 +1,27 @@
+{
+  "table_name": "policies",
+  "description": "Operative table with two business keys (policy number + certificate)",
+  "system_id": "insurance_system",
+  "module_id": "mod_policies",
+  "kingdom": 1,
+  "identifiers": {
+    "internal_id": "policy_id",
+    "business_key": {
+      "policy": "policy_number",
+      "certificate": "certificate_number"
+    }
+  },
+  "columns": [
+    {"name": "policy_id", "type": "NUMBER", "nullable": false, "is_hidden": false, "is_autoincrement": true, "role": "internal_id"},
+    {"name": "policy_number", "type": "VARCHAR2", "length": 20, "nullable": false, "is_hidden": false, "role": "business_key"},
+    {"name": "certificate_number", "type": "VARCHAR2", "length": 20, "nullable": false, "is_hidden": false, "role": "business_key"}
+  ],
+  "primary_key": ["policy_id"],
+  "foreign_keys": [],
+  "indexes": [
+    {"index_name": "ix_policies_01", "is_unique": true, "columns": [
+      {"column_name": "policy_number", "order": "ASC"},
+      {"column_name": "certificate_number", "order": "ASC"}
+    ]}
+  ]
+}
