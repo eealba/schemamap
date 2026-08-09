@@ -5,6 +5,28 @@ All notable changes to SchemaMap are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0] - 2026-08-09
+
+### Changed
+- **Breaking**: the sidecar values contract (`<table>.values.json`) is now
+  dynamic. `schemas/values.json` is an agnostic container (`values` array of
+  objects); rows are validated at runtime against the sibling table's real
+  columns via `validate_values(data, columns, key_column)` instead of a static
+  `code` + `descripcion_<lang>` shape. Row keys must be table columns, rows may
+  be a subset of columns, and only the key column is mandatory.
+- Key column for a values file is resolved from the table definition:
+  `identifiers.business_key.code`, falling back to the first primary-key
+  column. Duplicate keys are rejected on save.
+- Values sidecar files are now accepted for any table (including operational
+  tables); the lookup-table gating (`is_lookup_table_name`) was removed.
+- The Values tab in the UI derives its grid columns and form from the selected
+  table's definition and loads lazily.
+
+### Added
+- `Workspace.resolve_key_column` and dynamic type checking (`number`,
+  `integer`, `boolean`, `string`) for row values mapped from table column
+  types.
+
 ## [0.10.0] - 2026-08-09
 
 ### Added

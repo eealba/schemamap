@@ -320,65 +320,58 @@ class QuerySet:
 
 @dataclass
 class LookupValue:
-    """One row of a catalog / lookup table.
+    """One row of a table's value set (seed data).
 
-    `code` is the natural primary key (matches `cod_<table>` in the
-    schema). `descriptions` maps language code -> human label, e.g.
-    `{"es": "España", "en": "Spain"}`. Unknown language codes are
-    preserved on round-trip.
+    `data` maps column names to JSON-native values (str / bool / int /
+    float). Column membership and value types are validated at runtime
+    against the sibling table definition; the owning `LookupValueSet`'s
+    `key_column` selects the natural key used for lookup and dedup.
     """
-    code: str
-    descriptions: Dict[str, str] = field(default_factory=dict)
+    data: Dict[str, Any] = field(default_factory=dict)
+    key_column: Optional[str] = None
 
     @staticmethod
-    def from_dict(d: dict) -> "LookupValue":
+    def from_dict(d: dict, key_column: Optional[str] = None) -> "LookupValue":
         if not isinstance(d, dict):
             raise ValueError("LookupValue row must be an object")
-        code = d.get("code", "")
-        if not isinstance(code, str) or not code:
-            raise ValueError("LookupValue row missing non-empty 'code'")
-        descs: Dict[str, str] = {}
-        for k, v in d.items():
-            if k == "code":
-                continue
-            if not k.startswith("descripcion_"):
-                raise ValueError(
-                    "Unexpected field '{}' in LookupValue row; only 'code' and 'descripcion_<lang>' allowed".format(k)
-                )
-            if not isinstance(v, str):
-                raise ValueError("LookupValue row field '{}' must be a string".format(k))
-            descs[k[len("descripcion_"):]] = v
-        return LookupValue(code=code, descriptions=descs)
+        return LookupValue(data=dict(d), key_column=key_column)
 
     def to_dict(self) -> dict:
-        out: Dict[str, str] = {"code": self.code}
-        for lang, text in self.descriptions.items():
-            out["descripcion_{}".format(lang)] = text
-        return out
+        return dict(self.data)
+
+    @property
+    def code(self) -> Any:
+        """Value of the set's key column for this row, if known."""
+        if not self.key_column:
+            return None
+        return self.data.get(self.key_column)
 
 
 @dataclass
 class LookupValueSet:
-    """All values for one catalog / lookup table.
+    """All values for one table.
 
     Order is preserved (the grid renders in given order, sorted by
-    code at render time). Codes are unique; uniqueness is enforced
-    at save time, not in this dataclass.
+    key column at render time). `key_column` is the table's natural
+    key column (business key / PK) used for dedup and lookup; codes
+    are unique, enforced at save time and in `add`.
     """
     system_id: str
     module_id: str
     table_name: str
+    key_column: Optional[str] = None
     values: List[LookupValue] = field(default_factory=list)
 
     @staticmethod
-    def from_dict(d: dict) -> "LookupValueSet":
+    def from_dict(d: dict, key_column: Optional[str] = None) -> "LookupValueSet":
         if not isinstance(d, dict):
             raise ValueError("LookupValueSet must be an object")
         return LookupValueSet(
             system_id=d.get("system_id", ""),
             module_id=d.get("module_id", ""),
             table_name=d.get("table_name", ""),
-            values=[LookupValue.from_dict(r) for r in d.get("values", [])],
+            key_column=key_column,
+            values=[LookupValue.from_dict(r, key_column=key_column) for r in d.get("values", [])],
         )
 
     def to_dict(self) -> dict:
@@ -389,23 +382,32 @@ class LookupValueSet:
             "values": [v.to_dict() for v in self.values],
         }
 
-    def codes(self) -> List[str]:
-        return [v.code for v in self.values]
+    def codes(self) -> List[Any]:
+        if not self.key_column:
+            return []
+        return [v.data.get(self.key_column) for v in self.values]
 
-    def by_code(self, code: str) -> Optional[LookupValue]:
+    def by_code(self, code: Any) -> Optional[LookupValue]:
+        if not self.key_column:
+            return None
         for v in self.values:
-            if v.code == code:
+            if v.data.get(self.key_column) == code:
                 return v
         return None
 
     def add(self, value: LookupValue) -> None:
-        if self.by_code(value.code) is not None:
-            raise ValueError("Duplicate code: {}".format(value.code))
+        if not self.key_column:
+            raise ValueError("key_column not set; cannot dedupe rows")
+        code = value.data.get(self.key_column)
+        if self.by_code(code) is not None:
+            raise ValueError("Duplicate key: {}".format(code))
         self.values.append(value)
 
-    def remove(self, code: str) -> bool:
+    def remove(self, code: Any) -> bool:
+        if not self.key_column:
+            return False
         for i, v in enumerate(self.values):
-            if v.code == code:
+            if v.data.get(self.key_column) == code:
                 del self.values[i]
                 return True
         return False

@@ -9,15 +9,26 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 from core.models import TableInfo, RelationEdge, TableRelations
 
 _RE_SYSTEM_ID = re.compile(r"^[a-z0-9_-]+$")
-_RE_LOOKUP_TABLE = re.compile(r"^(lkp|lut|cat)_[a-z][a-z0-9_]*$")
 
 
-def is_lookup_table_name(table_name: str) -> bool:
-    """Return True iff `table_name` follows the catalog / lookup naming
-    convention (`lkp_*`, `lut_*`, `cat_*`). Centralised so the prefix
-    set is one place to extend.
+def resolve_key_column(table_data: Optional[dict]) -> Optional[str]:
+    """Return the natural key column for a table definition: the
+    `business_key` column when declared, else the first `primary_key`
+    column. Used to key value rows and detect duplicates.
     """
-    return bool(_RE_LOOKUP_TABLE.match(table_name or ""))
+    if not isinstance(table_data, dict):
+        return None
+    identifiers = table_data.get("identifiers")
+    if isinstance(identifiers, dict):
+        bk = identifiers.get("business_key")
+        if isinstance(bk, dict):
+            for col in bk.values():
+                if col:
+                    return str(col)
+    pk = table_data.get("primary_key") or []
+    if pk:
+        return str(pk[0])
+    return None
 
 
 class WorkspaceError(Exception):
@@ -512,8 +523,6 @@ class Workspace:
     # ------------------------------------------------------------------ #
 
     def list_values(self, system_id: str, module_id: str, table_name: str) -> List[str]:
-        if not is_lookup_table_name(table_name):
-            return []
         path = self._values_path(system_id, module_id, table_name)
         if not path.exists():
             return []
@@ -521,15 +530,17 @@ class Workspace:
             data = json.loads(path.read_text(encoding="utf-8"))
         except (json.JSONDecodeError, OSError):
             return []
-        return [r.get("code", "") for r in data.get("values", []) if r.get("code")]
+        table_raw, _ = self.read_table(system_id, module_id, table_name)
+        key_column = resolve_key_column(table_raw)
+        if not key_column:
+            return []
+        return [str(r.get(key_column, "")) for r in data.get("values", []) if r.get(key_column)]
 
     def get_values(self, system_id: str, module_id: str, table_name: str) -> "LookupValueSet":
         from core.models import LookupValueSet
 
         empty = LookupValueSet(system_id=system_id, module_id=module_id,
                                table_name=table_name, values=[])
-        if not is_lookup_table_name(table_name):
-            return empty
         path = self._values_path(system_id, module_id, table_name)
         if not path.exists():
             return empty
@@ -538,7 +549,13 @@ class Workspace:
         except json.JSONDecodeError as e:
             raise WorkspaceError("Parse error in {}: {}".format(path.name, e))
         from core.validation import validate_values
-        errs = validate_values(data)
+        table_raw, _ = self.read_table(system_id, module_id, table_name)
+        key_column = resolve_key_column(table_raw)
+        errs = validate_values(
+            data,
+            columns=(table_raw or {}).get("columns"),
+            key_column=key_column,
+        )
         if errs:
             raise WorkspaceError("Invalid values file {}: {}".format(path.name, "; ".join(errs)))
         # Normalise identity fields to the on-disk location in case the file
@@ -546,28 +563,46 @@ class Workspace:
         data["system_id"] = system_id
         data["module_id"] = module_id
         data["table_name"] = table_name
-        return LookupValueSet.from_dict(data)
+        return LookupValueSet.from_dict(data, key_column=key_column)
 
     def save_values(self, value_set: "LookupValueSet") -> None:
         from core.validation import validate_values
 
-        if not is_lookup_table_name(value_set.table_name):
-            raise WorkspaceError(
-                "Table '{}' is not a catalog / lookup table (lkp_/lut_/cat_)".format(value_set.table_name)
-            )
         if not _RE_SYSTEM_ID.match(value_set.system_id):
             raise ValueError("system_id '{}' does not match pattern ^[a-z0-9_-]+$".format(value_set.system_id))
         if not _RE_SYSTEM_ID.match(value_set.module_id):
             raise ValueError("module_id '{}' does not match pattern ^[a-z0-9_-]+$".format(value_set.module_id))
 
+        table_raw, _ = self.read_table(
+            value_set.system_id, value_set.module_id, value_set.table_name
+        )
+        if table_raw is None:
+            raise WorkspaceError(
+                "Table '{}' not found; values require the sibling table definition".format(
+                    value_set.table_name
+                )
+            )
+        key_column = resolve_key_column(table_raw)
+        if not key_column:
+            raise WorkspaceError(
+                "Cannot resolve a key column for table '{}'".format(value_set.table_name)
+            )
+
         seen: set = set()
         for v in value_set.values:
-            if v.code in seen:
-                raise WorkspaceError("Duplicate code in values: '{}'".format(v.code))
-            seen.add(v.code)
+            key = v.data.get(key_column)
+            if key in seen:
+                raise WorkspaceError(
+                    "Duplicate key '{}' in values for column '{}'".format(key, key_column)
+                )
+            seen.add(key)
 
         data = value_set.to_dict()
-        errs = validate_values(data)
+        errs = validate_values(
+            data,
+            columns=table_raw.get("columns"),
+            key_column=key_column,
+        )
         if errs:
             raise WorkspaceError("Values validation failed: {}".format("; ".join(errs)))
 

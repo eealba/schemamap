@@ -124,13 +124,16 @@ def _check_type(value: Any, expected: str, path: str) -> Optional[str]:
         "string": str,
         "boolean": bool,
         "integer": int,
+        "number": float,
     }
     py_type = mapping.get(expected)
     if py_type is None:
         return None
 
-    if expected == "integer":
-        if isinstance(value, bool) or not isinstance(value, int):
+    if expected in ("integer", "number"):
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return "{}must be {}, got {}".format(path, expected, type(value).__name__)
+        if expected == "integer" and not isinstance(value, int):
             return "{}must be integer, got {}".format(path, type(value).__name__)
         return None
 
@@ -156,8 +159,74 @@ def validate_systems(data: dict) -> List[str]:
     return _validate(data, _get_systems_schema())
 
 
-def validate_values(data: dict) -> List[str]:
-    return _validate(data, _get_values_schema())
+def validate_values(data: dict, columns: Optional[list] = None,
+                    key_column: Optional[str] = None) -> List[str]:
+    """Validate a `*.values.json` payload.
+
+    Without table context (`columns`), only the generic container schema
+    is enforced. When the sibling table's columns are provided, each row
+    is additionally checked: every key must be a column of the table,
+    each *present* value must match its column type, and the `key_column`
+    (business key / PK) must be present, non-empty, and unique. Rows are
+    not required to include every column.
+    """
+    errors = _validate(data, _get_values_schema())
+    if columns is None:
+        return errors
+
+    col_index = {c["name"]: c for c in columns if isinstance(c, dict) and c.get("name")}
+    rows = data.get("values", [])
+    if not isinstance(rows, list):
+        return errors
+
+    seen: set = set()
+    for i, row in enumerate(rows):
+        if not isinstance(row, dict):
+            errors.append("values[{}] must be an object".format(i))
+            continue
+        for key, value in row.items():
+            col = col_index.get(key)
+            if col is None:
+                errors.append(
+                    "values[{}] has unknown column '{}'; table defines: {}".format(
+                        i, key, ", ".join(sorted(col_index)) or "<none>"
+                    )
+                )
+                continue
+            expected = _json_type_for_column(col.get("type"))
+            if expected is not None:
+                err = _check_type(value, expected, "values[{}].{}".format(i, key))
+                if err:
+                    errors.append(err)
+        if key_column:
+            if key_column not in row or row[key_column] is None or row[key_column] == "":
+                errors.append(
+                    "values[{}] missing non-empty key column '{}'".format(i, key_column)
+                )
+            else:
+                if row[key_column] in seen:
+                    errors.append("duplicate key '{}' in values".format(row[key_column]))
+                seen.add(row[key_column])
+    return errors
+
+
+def _json_type_for_column(col_type: Optional[str]) -> Optional[str]:
+    """Map a table column type to its JSON value type; None = no type check.
+
+    Unknown / domain-specific column types are left unchecked so SchemaMap
+    stays agnostic to the workspace's type vocabulary.
+    """
+    t = (col_type or "").upper()
+    if t in ("VARCHAR2", "VARCHAR", "CHAR", "NCHAR", "NVARCHAR2", "CLOB", "TEXT",
+             "DATE", "TIMESTAMP", "UUID", "RAW"):
+        return "string"
+    if t == "BOOLEAN":
+        return "boolean"
+    if t in ("NUMBER", "DECIMAL", "FLOAT", "DOUBLE"):
+        return "number"
+    if t in ("INT", "INTEGER", "BIGINT", "SMALLINT"):
+        return "integer"
+    return None
 
 
 # ---------------------------------------------------------------------- #

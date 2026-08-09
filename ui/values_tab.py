@@ -1,40 +1,22 @@
-import os
 import tkinter as tk
 from tkinter import messagebox, ttk
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
-from core.models import LookupValue, LookupValueSet
-from core.workspace import Workspace
-from ui._lang_codes import lang_code_for_profile
+from core.models import ColumnDef, LookupValue, LookupValueSet
+from core.workspace import Workspace, resolve_key_column
 
 
 _PADDING = 4
 
 
-def _profiles_dir() -> str:
-    here = os.path.dirname(os.path.abspath(__file__))
-    return os.path.join(os.path.dirname(here), "profiles")
-
-
-def _discover_lang_codes() -> List[str]:
-    pdir = _profiles_dir()
-    if not os.path.isdir(pdir):
-        return []
-    codes: List[str] = []
-    for name in sorted(os.listdir(pdir)):
-        if not name.endswith(".json"):
-            continue
-        codes.append(lang_code_for_profile(name))
-    return codes
-
-
 class ValuesTab(ttk.Frame):
-    """Grid + form editor for the values of a catalog / lookup table.
+    """Grid + form editor for the values (seed data) of any table.
 
-    Columns are derived from `profiles/*.json` at render time. The first
-    column is always `cod_<table>`. The grid is sorted by code ascending.
-    Add / Save / Delete operate on the in-memory `LookupValueSet` and
-    commit through `Workspace.save_values`.
+    Columns are derived from the selected table's definition at render
+    time: the key column (business key / PK) first, then the remaining
+    columns in definition order. Each row may provide any subset of the
+    columns; validation happens in `Workspace.save_values` against the
+    sibling table.
     """
     def __init__(self, parent: tk.Widget, workspace: Workspace) -> None:
         super().__init__(parent, padding=_PADDING)
@@ -42,9 +24,11 @@ class ValuesTab(ttk.Frame):
         self._sys_id: Optional[str] = None
         self._mod_id: Optional[str] = None
         self._table_name: Optional[str] = None
+        self._key_column: Optional[str] = None
+        self._columns: List[ColumnDef] = []
         self._value_set: Optional[LookupValueSet] = None
-        self._lang_codes: List[str] = _discover_lang_codes()
-        self._editing_code: Optional[str] = None  # None = "new row"
+        self._vars: Dict[str, tk.Variable] = {}
+        self._editing_key: Optional[Any] = None  # None = "new row"
 
         self._build()
 
@@ -77,25 +61,13 @@ class ValuesTab(ttk.Frame):
         right = ttk.Frame(self)
         right.grid(row=0, column=1, sticky="nsew")
         right.columnconfigure(1, weight=1)
-
-        ttk.Label(right, text="Code:").grid(row=0, column=0, sticky="w", pady=2)
-        self._code_var = tk.StringVar()
-        self._code_entry = ttk.Entry(right, textvariable=self._code_var)
-        self._code_entry.grid(row=0, column=1, sticky="ew", pady=2)
-
-        self._desc_entries: dict = {}
-        for i, code in enumerate(self._lang_codes, start=1):
-            ttk.Label(right, text="descripcion_{}:".format(code)).grid(
-                row=i, column=0, sticky="w", pady=2
-            )
-            var = tk.StringVar()
-            entry = ttk.Entry(right, textvariable=var)
-            entry.grid(row=i, column=1, sticky="ew", pady=2)
-            self._desc_entries[code] = var
+        self._form_frame = ttk.Frame(right)
+        self._form_frame.grid(row=0, column=0, columnspan=2, sticky="nsew")
+        self._form_frame.columnconfigure(1, weight=1)
 
         # Buttons
         btns = ttk.Frame(right)
-        btns.grid(row=len(self._lang_codes) + 2, column=0, columnspan=2, pady=(8, 0), sticky="ew")
+        btns.grid(row=1, column=0, columnspan=2, pady=(8, 0), sticky="ew")
         ttk.Button(btns, text="Add", command=self._on_add).pack(side=tk.LEFT, padx=(0, 4))
         ttk.Button(btns, text="Save", command=self._on_save).pack(side=tk.LEFT, padx=(0, 4))
         ttk.Button(btns, text="Delete", command=self._on_delete).pack(side=tk.LEFT)
@@ -103,7 +75,7 @@ class ValuesTab(ttk.Frame):
 
         self._status_var = tk.StringVar(value="")
         ttk.Label(right, textvariable=self._status_var, foreground="#666").grid(
-            row=len(self._lang_codes) + 3, column=0, columnspan=2, sticky="w", pady=(8, 0)
+            row=2, column=0, columnspan=2, sticky="w", pady=(8, 0)
         )
 
     # ------------------------------------------------------------------
@@ -118,15 +90,23 @@ class ValuesTab(ttk.Frame):
         self._sys_id = sys_id
         self._mod_id = mod_id
         self._table_name = table_name
+        table = self._workspace.get_table(sys_id, mod_id, table_name)
+        if table is None:
+            self.clear()
+            return
+        self._columns = list(table.columns)
+        self._key_column = resolve_key_column(table.to_dict())
         self._load_if_active()
 
     def clear(self) -> None:
         self._sys_id = None
         self._mod_id = None
         self._table_name = None
+        self._key_column = None
+        self._columns = []
         self._value_set = None
-        self._editing_code = None
-        self._clear_form()
+        self._editing_key = None
+        self._rebuild_form()
         self._rebuild_grid()
         self._refresh_empty()
 
@@ -157,8 +137,8 @@ class ValuesTab(ttk.Frame):
         except Exception as e:  # WorkspaceError or parse error
             self._value_set = None
             self._status_var.set("Load error: {}".format(e))
-        self._editing_code = None
-        self._clear_form()
+        self._editing_key = None
+        self._rebuild_form()
         self._rebuild_grid()
         self._refresh_empty()
 
@@ -170,26 +150,52 @@ class ValuesTab(ttk.Frame):
     # Grid
     # ------------------------------------------------------------------
 
-    def _cod_column_name(self) -> str:
-        return "cod_{}".format((self._table_name or "").lower())
+    def _grid_columns(self) -> List[str]:
+        names = [c.name for c in self._columns]
+        if self._key_column and self._key_column in names:
+            names = [self._key_column] + [n for n in names if n != self._key_column]
+        return names
+
+    def _rebuild_form(self) -> None:
+        # Drop any previous per-column widgets.
+        for child in self._form_frame.winfo_children():
+            if child.winfo_class() in ("TLabel", "TEntry", "TCheckbutton"):
+                child.destroy()
+        self._vars = {}
+        cols = self._grid_columns()
+        for i, name in enumerate(cols):
+            col = next((c for c in self._columns if c.name == name), None)
+            ttk.Label(self._form_frame, text="{}:".format(name)).grid(
+                row=i, column=0, sticky="w", pady=2
+            )
+            if col is not None and _is_bool(col.col_type):
+                var = tk.BooleanVar()
+                ttk.Checkbutton(self._form_frame, text="", variable=var).grid(
+                    row=i, column=1, sticky="w", pady=2
+                )
+            else:
+                var = tk.StringVar()
+                ttk.Entry(self._form_frame, textvariable=var).grid(
+                    row=i, column=1, sticky="ew", pady=2
+                )
+            self._vars[name] = var
 
     def _rebuild_grid(self) -> None:
-        columns = [self._cod_column_name()] + [
-            "descripcion_{}".format(c) for c in self._lang_codes
-        ]
-        self._tree.configure(columns=columns)
-        for col in columns:
+        cols = self._grid_columns()
+        self._tree.configure(columns=cols)
+        for col in cols:
             self._tree.heading(col, text=col)
             self._tree.column(col, width=180, anchor=tk.W)
-        # Reset rows
         for iid in self._tree.get_children():
             self._tree.delete(iid)
-        if not self._value_set:
+        if not self._value_set or not self._key_column:
             return
-        rows = sorted(self._value_set.values, key=lambda v: v.code)
+        rows = sorted(self._value_set.values,
+                      key=lambda v: str(v.data.get(self._key_column, "")))
         for v in rows:
-            row = [v.code] + [v.descriptions.get(code, "") for code in self._lang_codes]
-            self._tree.insert("", tk.END, iid=v.code, values=row)
+            key = v.data.get(self._key_column)
+            row = [v.data.get(c) for c in cols]
+            self._tree.insert("", tk.END, iid=str(key), values=row)
 
     def _refresh_empty(self) -> None:
         if self._value_set and self._value_set.values:
@@ -204,23 +210,50 @@ class ValuesTab(ttk.Frame):
     # ------------------------------------------------------------------
 
     def _clear_form(self) -> None:
-        self._editing_code = None
-        self._code_var.set("")
-        for var in self._desc_entries.values():
-            var.set("")
+        self._editing_key = None
+        for name, var in self._vars.items():
+            if isinstance(var, tk.BooleanVar):
+                var.set(False)
+            else:
+                var.set("")
 
     def _populate_form(self, value: LookupValue) -> None:
-        self._editing_code = value.code
-        self._code_var.set(value.code)
-        for code, var in self._desc_entries.items():
-            var.set(value.descriptions.get(code, ""))
+        self._editing_key = value.data.get(self._key_column)
+        for name, var in self._vars.items():
+            if isinstance(var, tk.BooleanVar):
+                var.set(bool(value.data.get(name, False)))
+            else:
+                var.set("" if value.data.get(name) is None else str(value.data.get(name)))
+
+    def _row_from_form(self) -> dict:
+        row: dict = {}
+        for name, var in self._vars.items():
+            col = next((c for c in self._columns if c.name == name), None)
+            if isinstance(var, tk.BooleanVar):
+                row[name] = bool(var.get())
+                continue
+            raw = var.get().strip()
+            if not raw:
+                continue  # empty value -> column omitted (subset row)
+            if col is None or _is_number(col.col_type):
+                try:
+                    row[name] = float(raw) if "." in raw else int(raw)
+                except ValueError:
+                    row[name] = raw
+            elif col is not None and _is_integer(col.col_type):
+                try:
+                    row[name] = int(raw)
+                except ValueError:
+                    row[name] = raw
+            else:
+                row[name] = raw
+        return row
 
     def _on_select_row(self, _event=None) -> None:
         sel = self._tree.selection()
-        if not sel or not self._value_set:
+        if not sel or not self._value_set or not self._key_column:
             return
-        code = sel[0]
-        existing = self._value_set.by_code(code)
+        existing = self._value_set.by_code(sel[0])
         if existing is not None:
             self._populate_form(existing)
 
@@ -229,67 +262,60 @@ class ValuesTab(ttk.Frame):
         self._status_var.set("Fill the form and click Save to add a new row.")
 
     def _on_save(self) -> None:
-        if self._value_set is None:
+        if self._value_set is None or not self._key_column:
             return
-        code = self._code_var.get().strip()
-        if not code:
-            messagebox.showerror("Save", "Code is required.")
+        row = self._row_from_form()
+        if row.get(self._key_column) in (None, ""):
+            messagebox.showerror("Save", "Key column '{}' is required.".format(self._key_column))
             return
-        if self._editing_code is not None and self._editing_code != code:
-            if self._value_set.by_code(code) is not None:
-                messagebox.showerror("Save", "Code '{}' already exists.".format(code))
+        key = row[self._key_column]
+        if self._editing_key is not None and self._editing_key != key:
+            if self._value_set.by_code(key) is not None:
+                messagebox.showerror("Save", "Key '{}' already exists.".format(key))
                 return
-        descriptions = {}
-        for lang, var in self._desc_entries.items():
-            text = var.get().strip()
-            if text:
-                descriptions[lang] = text
-        new_value = LookupValue(code=code, descriptions=descriptions)
-        if self._editing_code is None or self._editing_code == code:
-            # Add or update
-            if self._editing_code is None:
-                if self._value_set.by_code(code) is not None:
-                    messagebox.showerror("Save", "Code '{}' already exists.".format(code))
+        new_value = LookupValue(data=row, key_column=self._key_column)
+        if self._editing_key is None or self._editing_key == key:
+            if self._editing_key is None:
+                if self._value_set.by_code(key) is not None:
+                    messagebox.showerror("Save", "Key '{}' already exists.".format(key))
                     return
                 self._value_set.values.append(new_value)
             else:
-                # replace in place to keep order
                 for i, v in enumerate(self._value_set.values):
-                    if v.code == self._editing_code:
+                    if v.data.get(self._key_column) == self._editing_key:
                         self._value_set.values[i] = new_value
                         break
         else:
-            # Editing -> renaming code: remove old, append new
-            self._value_set.remove(self._editing_code)
+            # Editing -> renaming key: remove old, append new
+            self._value_set.remove(self._editing_key)
             self._value_set.values.append(new_value)
         try:
             self._workspace.save_values(self._value_set)
         except Exception as e:
             messagebox.showerror("Save failed", str(e))
             return
-        self._editing_code = code
+        self._editing_key = key
         self._rebuild_grid()
         self._refresh_empty()
-        # Re-select the saved row
-        if self._tree.exists(code):
-            self._tree.selection_set(code)
-            self._tree.see(code)
+        if self._tree.exists(str(key)):
+            self._tree.selection_set(str(key))
+            self._tree.see(str(key))
         self._status_var.set("Saved.")
 
     def _on_delete(self) -> None:
-        if self._value_set is None:
+        if self._value_set is None or not self._key_column:
             return
-        code = self._editing_code
-        if code is None:
+        key = self._editing_key
+        if key is None:
             sel = self._tree.selection()
             if sel:
-                code = sel[0]
-        if not code:
+                key = sel[0]
+        if key is None:
             messagebox.showinfo("Delete", "Select a row first.")
             return
-        if not messagebox.askyesno("Delete value", "Delete row '{}'?".format(code)):
+        if not messagebox.askyesno("Delete value", "Delete row '{}'?".format(key)):
             return
-        self._value_set.remove(code)
+        self._value_set.remove(key)
         try:
             self._workspace.save_values(self._value_set)
         except Exception as e:
@@ -298,4 +324,16 @@ class ValuesTab(ttk.Frame):
         self._clear_form()
         self._rebuild_grid()
         self._refresh_empty()
-        self._status_var.set("Deleted '{}'.".format(code))
+        self._status_var.set("Deleted '{}'.".format(key))
+
+
+def _is_bool(col_type: str) -> bool:
+    return (col_type or "").upper() == "BOOLEAN"
+
+
+def _is_number(col_type: str) -> bool:
+    return (col_type or "").upper() in ("NUMBER", "DECIMAL", "FLOAT", "DOUBLE")
+
+
+def _is_integer(col_type: str) -> bool:
+    return (col_type or "").upper() in ("INT", "INTEGER", "BIGINT", "SMALLINT")
